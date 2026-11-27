@@ -51,7 +51,8 @@ def values_for(field,s,domain):
     if not any(_words_match(s,p) for p in PHRASES[field]) or any(_words_match(s,p) for p in NEG):return []
     if field=="founded_year":
         amt=re.compile(r"(?<![A-Za-z0-9])(?:US\$|USD\s*|\$)\s*\d[\d,.]*(?:\s*(?:mn|bn|k|m)|\s+(?:thousand|million|billion))?(?![A-Za-z0-9])",re.I)
-        return [int(m.group()) for m in re.finditer(r"(?<![A-Za-z0-9])(?:18|19|20)\d{2}(?![A-Za-z0-9])",s) if not any(x.start()<=m.start()<x.end() for x in amt.finditer(s))]
+        years=[int(m.group()) for m in re.finditer(r"(?<![A-Za-z0-9])(?:18|19|20)\d{2}(?![A-Za-z0-9])",s) if not any(x.start()<=m.start()<x.end() for x in amt.finditer(s))]
+        return years
     if field=="headcount_range":
         out=[]
         for m in re.finditer(r"(?<![A-Za-z0-9,.])(?:\d{1,3}(?:,\d{3})+|\d+)(?![A-Za-z0-9,.])",s):
@@ -72,12 +73,15 @@ def values_for(field,s,domain):
         for p in PHRASES[field]:x=re.sub(re.escape(p)," ",x,flags=re.I)
         return [m.group() for m in re.finditer(r"(?<![A-Za-z0-9])(?:[A-Z][a-z]+(?:[-'][A-Z][a-z]+)?\s+){1,2}[A-Z][a-z]+(?:[-'][A-Z][a-z]+)?(?![A-Za-z0-9])",x)]
     if not any(_words_match(s,p) for p in PHRASES["legal_name"]):return []
-    # Legal name text begins with the company identifier; shortest legal suffix match wins.
+    # Legal name text begins with the company identifier; extract its legal-form value.
     out=[]
-    # The format starts exactly at the company identifier and ends at the shortest
-    # matching legal-form suffix (or the identifier plus its capitalized words).
+    # Values start at a company identifier and are bounded by the legal-name
+    # statement phrase. Prefer the longest matching legal entity within this span.
     for m in re.finditer(re.escape(company),s,re.I):
+        phrase_end=[x.end() for p in PHRASES["legal_name"] for x in re.finditer(re.escape(p),s,re.I) if x.end()>m.end()]
+        stop=max(phrase_end,default=len(s))
         tail=s[m.end():]
+        tail=tail[:max(0,stop-m.end())]
         words=re.match(r"(?:\s+(?:[A-Z][a-z]+|[A-Z]{2,}))*",tail)
         for suffix in sorted(LEGAL,key=len,reverse=True):
             sm=re.match(r"\s+"+re.escape(suffix)+r"(?![A-Za-z0-9])",tail,re.I)
@@ -97,16 +101,50 @@ def values_for(field,s,domain):
             if sm:suffix_match=sm;break
         if suffix_match:out.append((base+suffix_match.group()).strip())
         elif not any(v.startswith(base) for v in out):out.append(base.strip())
+    for p in PHRASES["legal_name"]:
+        for phrase in re.finditer(re.escape(p),s,re.I):
+            rest=s[phrase.end():].lstrip()
+            pattern=re.escape(company)+r"(?:\s+(?:[A-Z][a-z]+|[A-Z]{2,}))*"
+            match=re.match(pattern,rest)
+            if not match:continue
+            candidate=match.group()
+            tail=rest[match.end():]
+            for suffix in sorted(LEGAL,key=len,reverse=True):
+                sm=re.match(r"(?:,\s|\s)"+re.escape(suffix)+r"(?![A-Za-z0-9])",tail,re.I)
+                if sm:
+                    out.append(candidate+sm.group());break
     return out
 
 def supported(domain, field, text):
+    company=_company_name(domain)
     result=[]
     for sentence in _sentences(prose(text)):
         normalized=" ".join(sentence.split())
         vals=values_for(field,normalized,domain)
-        if vals:
-            if vals and len(set(map(str,vals)))==1:
-                result.append((str(vals[0]),normalized))
+        if vals and len(set(map(str,vals)))==1:
+            result.append((str(vals[0]),normalized))
+        elif field=="legal_name" and vals:
+            phrase_hits=[m for p in PHRASES[field] for m in re.finditer(re.escape(p),normalized,re.I)]
+            post=[]
+            for val in vals:
+                for hit in phrase_hits:
+                    target=val
+                    if val.lower()==company.lower():
+                        suffix=re.search(r"(?:,\s|\s)(?:"+"|".join(re.escape(x) for x in LEGAL)+r")$",normalized[:normalized.lower().find(val.lower(),hit.end())+len(val)],re.I)
+                        if not suffix:continue
+                    idx=normalized.lower().find(target.lower(),hit.end())
+                    if idx<0 or idx-hit.end()>=80 or (idx and normalized[idx-1].isalnum()):continue
+                    end=idx+len(val); after=normalized[end:end+1]
+                    # A legal suffix may end in a period; do not mistake the company's
+                    # short identifier elsewhere in the sentence for the asserted name.
+                    if after and after not in " ,.!?":continue
+                    post.append(val);break
+            if post and len(set(post))==1:result.append((post[0],normalized))
+        elif field=="founded_year" and vals:
+            statement_hits=[m for p in PHRASES[field] for m in re.finditer(re.escape(p),normalized,re.I)]
+            for hit in statement_hits:
+                post=[v for v in vals if (idx:=normalized.lower().find(str(v),hit.end()))>=0 and idx-hit.end()<40]
+                if post and len(set(post))==1:result.append((str(post[0]),normalized));break
     return result
 
 def _field_empty():return {f:{"value":None,"status":"unknown","citations":[]} for f in FIELDS}
@@ -182,8 +220,8 @@ async def build_dossier(domain):
     # extract, then run a targeted research request with the remaining budget.
     urls=list(dict.fromkeys(p["url"] for p in evidence if p.get("url")))
     if research and spend+25<=80 and any("registered" in p.get("text","").lower() or "legal name" in p.get("text","").lower() for p in evidence):
-        fields_schema={"legal_name":{"type":"string"}}
-        query=f"Research {domain}. Identify the legal_name and cite the page and prose sentence that explicitly says it."
+        fields_schema={f:{"type":"integer" if f in ("founded_year","funding_total") else "string"} for f in FIELDS}
+        query=f"Research {domain}. Identify each requested field: legal_name, hq_city, ceo, founded_year, headcount_range, funding_total. Return only supported values with citations."
         res=await call(research,query=query,provider="nimble",output_schema={"type":"object","properties":fields_schema},timeout=300,_cost=25)
         if res is not None:
             claims.extend(_claims(res));evidence.extend(_pages(res,"nimble"))
