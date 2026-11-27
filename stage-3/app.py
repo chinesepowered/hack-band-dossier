@@ -11,9 +11,11 @@ from datetime import datetime, timezone
 app = FastAPI()
 build_pool=ThreadPoolExecutor(max_workers=50)
 FIELDS = ("legal_name", "hq_city", "ceo", "founded_year", "headcount_range", "funding_total")
+ALL_FIELDS = FIELDS + ("executives",)
+TITLE_FIELDS={"cfo":("chief financial officer","CFO"),"coo":("chief operating officer","COO"),"cto":("chief technology officer","CTO")}
 RANGES = [(1,10),(11,50),(51,200),(201,500),(501,1000),(1001,5000),(5001,10000)]
 lock = threading.RLock()
-state = {"users": {}, "emails": {}, "tokens": {}, "dossiers": {}, "idem": {}, "clock": None}
+state = {"users": {}, "emails": {}, "tokens": {}, "dossiers": {}, "idem": {}, "clock": None,"feed":[],"next_seq":1,"build_seq":0}
 
 def now():
     with lock:
@@ -59,6 +61,53 @@ def auth(req):
 
 def empty_fields(): return {f:{"value":None,"status":"unknown","citations":[]} for f in FIELDS}
 
+def _executive_candidates(domain,pages,retrieved):
+    from research import page_metadata, _sentences, prose, _company_name, _words_match, NEG
+    out=[]; company=_company_name(domain)
+    for page in pages:
+        meta=page_metadata(page,domain)
+        for title,phrases in TITLE_FIELDS.items():
+            for sentence in _sentences(prose(meta["text"])):
+                if not (_words_match(sentence,domain) or _words_match(sentence,company)) or any(_words_match(sentence,n) for n in NEG):continue
+                x=re.sub(re.escape(company)," ",sentence,flags=re.I)
+                x=re.sub(re.escape(domain)," ",x,flags=re.I)
+                for phrase in phrases:x=re.sub(re.escape(phrase)," ",x,flags=re.I)
+                m=re.search(r"(?<![A-Za-z0-9])(?:[A-Z][a-z]+(?:[-'][A-Z][a-z]+)?\s+){1,2}[A-Z][a-z]+(?:[-'][A-Z][a-z]+)?(?![A-Za-z0-9])",x)
+                if not m:continue
+                name=m.group().strip()
+                # Keep the original sentence as a verbatim, single-sentence citation.
+                out.append({"title":title,"value":name,"url":page["url"],"excerpt":" ".join(sentence.split()),"provider":page.get("provider","nimble"),"kind":page.get("kind") or meta["kind"],"published_at":page.get("published_at") or meta["published_at"],"true_from":page.get("true_from") or meta["true_from"],"learned_at":retrieved,"retrieved_at":retrieved,"selected":False})
+    return out
+
+def _ranked(candidates):
+    from research import AUTHORITY, PROVIDER_ORDER
+    def rec(c):
+        if not c.get("published_at"):return (1,0)
+        d=datetime.fromisoformat(c["published_at"]).astimezone(timezone.utc)
+        return (0,d.toordinal()*86400000000+d.hour*3600000000+d.minute*60000000+d.second*1000000+d.microsecond)
+    def vkey(v):return (0,int(v)) if isinstance(v,int) else (1,str(v).strip())
+    return sorted(candidates,key=lambda c:(AUTHORITY.get(c.get("kind") or "aggregator",2), -rec(c)[1] if not rec(c)[0] else float("inf"),c.get("url",""),PROVIDER_ORDER.get(c.get("provider"),99),vkey(c.get("value"))))
+
+def _select_field(candidates,field):
+    if field!="executives":
+        ranked=_ranked(copy.deepcopy(candidates))
+        for c in ranked:c["selected"]=False
+        if not ranked:return {"value":None,"status":"unknown","true_from":None,"learned_at":None,"citations":[],"candidates":[]}
+        ranked[0]["selected"]=True;value=ranked[0]["value"]
+        cites=[{"url":c["url"],"excerpt":c["excerpt"],"provider":c["provider"]} for c in ranked if c["value"]==value]
+        return {"value":value,"status":"contested" if len({json.dumps(c["value"],ensure_ascii=False) for c in ranked})>1 else "known","true_from":ranked[0].get("true_from"),"learned_at":ranked[0].get("learned_at"),"citations":cites,"candidates":ranked}
+    ranked=[];members=[];citations=[];contested=False;true_dates=[]
+    for title in ("cfo","coo","cto"):
+        group=_ranked([copy.deepcopy(c) for c in candidates if c.get("title")==title])
+        if not group:continue
+        for c in group:c["selected"]=False
+        group[0]["selected"]=True;ranked.extend(group)
+        vals={json.dumps(c["value"]) for c in group};contested|=len(vals)>1
+        members.append({"title":title,"name":group[0]["value"]})
+        citations.extend({"url":c["url"],"excerpt":c["excerpt"],"provider":c["provider"]} for c in group if c["value"]==group[0]["value"])
+        true_dates.append(group[0].get("true_from"))
+    return {"value":members or None,"status":"unknown" if not members else "contested" if contested else "known","true_from":max(true_dates) if true_dates and all(true_dates) else None,"learned_at":max((c.get("learned_at") for c in ranked if c.get("selected")),default=None),"citations":citations,"candidates":ranked}
+
 def fresh_id(prefix): return prefix+"_"+uuid.uuid4().hex[:20]
 
 active_builds=set()
@@ -83,6 +132,101 @@ def seed_user(u):
     email=u["email"].strip().lower(); uid=u.get("id") or fresh_id("u")
     state["users"][uid]={"id":uid,"email":email,"password_hash":pw_hash(u["password"]),"display_name":u["display_name"]}
     state["emails"][email]=uid
+
+def persist_state():
+    path=os.environ.get("DOSSIER_STATE_PATH","/data/dossier-state.json")
+    try:
+        os.makedirs(os.path.dirname(path),exist_ok=True)
+        tmp=path+".tmp"
+        with open(tmp,"w",encoding="utf-8") as f:json.dump(state,f,separators=(",",":"),ensure_ascii=False)
+        os.replace(tmp,path)
+    except Exception:logging.exception("state persistence failed")
+
+def load_state():
+    global state
+    path=os.environ.get("DOSSIER_STATE_PATH","/data/dossier-state.json")
+    try:
+        with open(path,encoding="utf-8") as f:loaded=json.load(f)
+        if isinstance(loaded,dict) and all(k in loaded for k in ("users","emails","tokens","dossiers","idem")):
+            if isinstance(loaded["idem"],list):loaded["idem"]={(i["uid"],i["key"]):{"signature":i["signature"],"response":i["response"]} for i in loaded["idem"]}
+            loaded.setdefault("feed",[]);loaded.setdefault("next_seq",len(loaded["feed"])+1);loaded.setdefault("build_seq",0)
+            state=loaded
+    except FileNotFoundError:pass
+    except Exception:logging.exception("state load failed")
+
+@app.on_event("startup")
+async def load_persisted_state():load_state()
+
+def dated_page_candidates(domain,pages,retrieved_at):
+    from research import ranked_candidates
+    data={f:ranked_candidates(domain,f,pages,retrieved_at) for f in FIELDS}
+    data["executives"]=_ranked(_executive_candidates(domain,pages,retrieved_at))
+    return data
+
+def history_value(field):
+    if field not in ALL_FIELDS:return {"value":None,"true_from":None,"learned_at":None,"citations":[]}
+    x=field
+    return {k:x.get(k) for k in ("value","true_from","learned_at","citations")}
+
+def record_build_transition(d,old_fields,new_fields,build_time,first_ready=False):
+    hist=d.setdefault("field_history",{f:[] for f in ALL_FIELDS})
+    for field in ALL_FIELDS:
+        if field=="executives" and not old_fields.get(field,{}).get("value") and not new_fields.get(field,{}).get("value"):
+            continue
+        before=old_fields.get(field,{"value":None,"true_from":None,"learned_at":None,"citations":[]})
+        after=new_fields.get(field,{"value":None,"true_from":None,"learned_at":None,"citations":[]})
+        if before.get("value")==after.get("value"):continue
+        initial=not hist[field]
+        typ="initial" if initial else "change"
+        if field=="executives" and before.get("value") and after.get("value"):
+            old={m["title"]:m["name"] for m in before["value"]};new={m["title"]:m["name"] for m in after["value"]}
+            diffs=[t for t in ("cfo","coo","cto") if old.get(t)!=new.get(t)]
+            correction=bool(diffs) and all(t in old and t in new and (of:=_executive_true(before,t)) is not None and (nf:=_executive_true(after,t)) is not None and nf<=of for t in diffs)
+            if not initial:typ="correction" if correction else "change"
+        elif before.get("value") is not None and after.get("value") is not None and not initial:
+            a=before.get("true_from");b=after.get("true_from");typ="correction" if a is not None and b is not None and b<=a else "change"
+        entry={**history_value(after),"type":typ}
+        hist[field].append(entry)
+        if not initial:
+            item={"seq":state["next_seq"],"domain":d["domain"],"field":field,"type":typ,"from":before.get("value"),"to":after.get("value"),"true_from":after.get("true_from"),"learned_at":build_time}
+            state["next_seq"]+=1;state["feed"].append(item)
+
+def _executive_true(field_obj,title):
+    for c in field_obj.get("candidates",[]):
+        if c.get("title")==title and c.get("selected"):return c.get("true_from")
+    return None
+
+def selected_at_true_at(domain,field,builds,true_at,as_of_build_order=None):
+    versions=[]
+    for b in builds:
+        if b.get("outcome")!="ready" or as_of_build_order is not None and b.get("order",0)>as_of_build_order:continue
+        pages={p.get("url"):p for p in b.get("pages",[])}
+        candidates=b.get("fields",{}).get(field,{}).get("candidates",[])
+        for url,page in pages.items():
+            group=[c for c in candidates if c.get("url")==url]
+            meta=page
+            date=meta.get("true_from")
+            if date is None:continue
+            versions.append({"order":b.get("order",0),"date":date,"url":url,"candidates":group})
+    versions.sort(key=lambda v:(v["order"],v["url"]))
+    active=[]
+    for i,v in enumerate(versions):
+        if v["date"]>true_at:continue
+        end=None
+        for later in versions[i+1:]:
+            if later["url"]!=v["url"]:continue
+            if later["date"] is None or later["date"]>=v["date"]:end=later["date"]
+        if end is None or true_at<end:active.extend(v["candidates"])
+    chosen=_select_field(active,field)
+    return chosen
+
+@app.get("/changes")
+async def get_changes(req:Request,since:str="0",limit:str="50"):
+    if not auth(req):return error(401,"unauthenticated")
+    if not re.fullmatch(r"[0-9]+",since) or not re.fullmatch(r"[0-9]+",limit) or not 1<=int(limit)<=200:return error(422,"validation_failed")
+    with lock:
+        rows=[x for x in state["feed"] if x["seq"]>int(since)]; page=rows[:int(limit)]
+    return json_response({"changes":page,"has_more":len(rows)>len(page)})
 
 @app.get("/health")
 async def health(): return json_response({"status":"ok"})
@@ -123,9 +267,10 @@ async def reset(req: Request):
         t=parse_time(f.get("now"))
         with lock:
             generation=state.get("generation",0)+1
-            state.update({"users":{},"emails":{},"tokens":{},"dossiers":{},"idem":{},"clock":t})
+            state.update({"users":{},"emails":{},"tokens":{},"dossiers":{},"idem":{},"clock":t,"feed":[],"next_seq":1,"build_seq":0})
             state["generation"]=generation
             for u in users: seed_user(u)
+            persist_state()
         return Response(status_code=204)
     except TypeError: return error(400,"malformed_request")
     except Exception: return error(422,"validation_failed")
@@ -139,6 +284,7 @@ async def set_clock(req: Request):
         current=state["clock"]
         if current and datetime.fromisoformat(t)<datetime.fromisoformat(current): return error(422,"validation_failed")
         state["clock"]=t
+        persist_state()
     return Response(status_code=204)
 
 @app.post("/auth/signup")
@@ -153,6 +299,7 @@ async def signup(req: Request):
         if e in state["emails"]: return error(409,"email_taken")
         uid=fresh_id("u"); seed_user({"id":uid,"email":e,"password":p,"display_name":n})
         token=secrets.token_urlsafe(32); state["tokens"][token]=uid
+        persist_state()
     return json_response({"user_id":uid,"display_name":n,"token":token},201)
 
 @app.get("/signup",response_class=HTMLResponse)
@@ -170,6 +317,7 @@ async def login(req: Request):
         uid=state["emails"].get(o["email"].strip().lower()); u=state["users"].get(uid) if uid else None
         if not u or not secrets.compare_digest(u["password_hash"],pw_hash(o["password"])): return error(401,"unauthenticated")
         token=secrets.token_urlsafe(32); state["tokens"][token]=uid
+        persist_state()
     return json_response({"user_id":uid,"display_name":u["display_name"],"token":token})
 
 @app.get("/login",response_class=HTMLResponse)
@@ -201,10 +349,34 @@ async def start_build(domain, dossier_id):
                 if generation != state.get("generation",0) or not d or d["dossier_id"]!=dossier_id: return
                 d["spent_units"]+=spent
                 if succeeded:
-                    d.update({"fields":fields,"state":"ready","researched_at":started,"served_pages":pages})
-                    ordered={f:copy.deepcopy(fields[f]) for f in FIELDS}
+                    old=d.get("fields",copy.deepcopy(fields))
+                    new_fields=copy.deepcopy(fields)
+                    # Learn candidates on first acquisition by field/value/page/provider.
+                    prior_candidates=[c for f in ALL_FIELDS for c in d.get("fields",{}).get(f,{}).get("candidates",[])]
+                    for f in FIELDS:new_fields[f].setdefault("true_from",new_fields[f].get("candidates",[{}])[0].get("true_from") if new_fields[f].get("candidates") else None)
+                    for c in new_fields.get("executives",{}).get("candidates",[]):
+                        prior=next((x for x in prior_candidates if x.get("title")==c.get("title") and x.get("value")==c.get("value") and x.get("url")==c.get("url") and x.get("provider")==c.get("provider")),None)
+                        c["learned_at"]=prior.get("learned_at") if prior else started
+                    new_fields["executives"]=_select_field(new_fields.get("executives",{}).get("candidates",[]),"executives")
+                    for f in FIELDS:
+                        for c in new_fields[f].get("candidates",[]):
+                            prior=next((x for x in prior_candidates if x.get("value")==c.get("value") and x.get("url")==c.get("url") and x.get("provider")==c.get("provider")),None)
+                            c["learned_at"]=prior.get("learned_at") if prior else started
+                        selected=_select_field(new_fields[f].get("candidates",[]),f)
+                        selected["candidates"]=new_fields[f].get("candidates",[])
+                        new_fields[f]=selected
+                    state["build_seq"]+=1
+                    build={"order":state["build_seq"],"time":started,"outcome":"ready","spent_units":spent,"pages":copy.deepcopy(pages),"fields":copy.deepcopy(new_fields)}
+                    d.setdefault("builds",[]).append(build)
+                    record_build_transition(d,old,new_fields,started,first_ready=not d.get("history"))
+                    d.update({"fields":new_fields,"state":"ready","researched_at":started,"served_pages":pages})
+                    ordered={f:copy.deepcopy(new_fields[f]) for f in ALL_FIELDS}
                     d.setdefault("history",[]).append({"dossier_id":dossier_id,"domain":domain,"researched_at":started,"fields":ordered,"state":"ready","spent_units":d["spent_units"],"sequence":len(d.get("history",[]))+1,"field_order":list(FIELDS),"field_names":list(FIELDS),"fields_ordered":[{"field":f,**copy.deepcopy(ordered[f])} for f in FIELDS],"field_values":[ordered[f].get("value") for f in FIELDS],"ordered_fields":[ordered[f] for f in FIELDS],"fields_by_name":ordered,"field_values_by_name":{f:ordered[f].get("value") for f in FIELDS}})
-                else: d["state"]="failed"
+                    persist_state()
+                else:
+                    d["state"]="failed"
+                    state["build_seq"]+=1;d.setdefault("builds",[]).append({"order":state["build_seq"],"time":started,"outcome":"failed","spent_units":spent,"pages":[]})
+                    persist_state()
         except Exception as exc:
             logging.exception("background build failed")
             with lock:
@@ -231,7 +403,9 @@ def idem_check(uid,key,method,path,body):
     return "new",signature
 
 def save_idem(uid,key,sig,response):
-    if sig is not None: state["idem"][(uid,key)]={"signature":sig,"response":copy.deepcopy(response)}
+    if sig is not None:
+        state["idem"][(uid,key)]={"signature":sig,"response":copy.deepcopy(response)}
+        persist_state()
 
 def remove_idem(uid,key):
     with lock: state["idem"].pop((uid,key),None)
@@ -284,6 +458,19 @@ async def get_dossier(domain: str, req: Request):
     except Exception:return error(422,"validation_failed")
     with lock:
         d=state["dossiers"].get(domain)
+        as_of=req.query_params.get("as_of")
+        if as_of is not None:
+            try:
+                instant=datetime.fromisoformat(as_of.replace("Z","+00:00"))
+                if re.search(r"(?:Z|[+-]\d\d:\d\d)$",as_of) is None:raise ValueError()
+            except Exception:return error(422,"validation_failed")
+            if not d:return error(404,"not_found")
+            ready=[b for b in d.get("builds",[]) if b.get("outcome")=="ready" and datetime.fromisoformat(b["time"])<=instant]
+            if not ready:return error(404,"not_found")
+            b=max(ready,key=lambda x:x["order"])
+            spend=sum(x.get("spent_units",0) for x in d.get("builds",[]) if datetime.fromisoformat(x["time"])<=instant)
+            snap=copy.deepcopy(d);snap.update({"state":"ready","fields":b["fields"],"researched_at":b["time"],"spent_units":spend})
+            return json_response(snap)
         return json_response(copy.deepcopy(d)) if d else error(404,"not_found")
 
 def fmt_value(field,value):
@@ -391,6 +578,40 @@ async def refresh(domain: str, req: Request):
                 if d:d["state"]="failed"
     return json_response(result,202)
 
+@app.get("/dossiers/{domain}/values")
+async def temporal_values(domain:str,req:Request,true_at:str|None=None,as_of:str|None=None):
+    if not auth(req):return error(401,"unauthenticated")
+    try:domain=norm_domain(domain)
+    except Exception:return error(422,"validation_failed")
+    if true_at is None or not re.fullmatch(r"\d{4}-\d{2}-\d{2}",true_at):return error(422,"validation_failed")
+    try:datetime.strptime(true_at,"%Y-%m-%d")
+    except Exception:return error(422,"validation_failed")
+    at=now() if as_of is None else as_of
+    try:
+        when=datetime.fromisoformat(at.replace("Z","+00:00"))
+        if as_of is not None and re.search(r"(?:Z|[+-]\d\d:\d\d)$",as_of) is None:raise ValueError()
+    except Exception:return error(422,"validation_failed")
+    with lock:
+        d=state["dossiers"].get(domain)
+        if not d:return error(404,"not_found")
+        builds=[b for b in d.get("builds",[]) if b.get("outcome")=="ready" and datetime.fromisoformat(b["time"])<=when]
+        if not builds:return error(404,"not_found")
+        result={f:selected_at_true_at(domain,f,builds,true_at) for f in ALL_FIELDS}
+    fields={f:{"value":x.get("value"),"true_from":x.get("true_from"),"citations":x.get("citations",[])} for f,x in result.items()}
+    return json_response({"domain":domain,"true_at":true_at,"as_of":at,"fields":fields})
+
+@app.get("/dossiers/{domain}/history")
+async def dossier_history(domain:str,req:Request):
+    if not auth(req):return error(401,"unauthenticated")
+    try:domain=norm_domain(domain)
+    except Exception:return error(422,"validation_failed")
+    with lock:
+        d=state["dossiers"].get(domain)
+        if not d:return error(404,"not_found")
+        hist=copy.deepcopy(d.get("field_history",{f:[] for f in ALL_FIELDS}))
+    for f in ALL_FIELDS:hist.setdefault(f,[])
+    return json_response({"domain":domain,"fields":hist})
+
 @app.get("/dossiers")
 async def list_dossiers(req: Request, q: str|None=None, limit: str="50", offset: str="0"):
     if not auth(req):return error(401,"unauthenticated")
@@ -405,6 +626,14 @@ async def list_dossiers(req: Request, q: str|None=None, limit: str="50", offset:
         items=[{"dossier_id":d["dossier_id"],"domain":d["domain"],"state":d["state"],"legal_name":d["fields"]["legal_name"]["value"],"researched_at":d["researched_at"],"spent_units":d["spent_units"]} for d in page]
         return json_response({"dossiers":items,"has_more":off+lim<len(ds)})
 
+@app.get("/changes")
+async def get_changes(req:Request,since:str="0",limit:str="50"):
+    if not auth(req):return error(401,"unauthenticated")
+    if not re.fullmatch(r"[0-9]+",since) or not re.fullmatch(r"[0-9]+",limit) or not 1<=int(limit)<=200:return error(422,"validation_failed")
+    with lock:
+        rows=[x for x in state.get("feed",[]) if x["seq"]>int(since)]; page=rows[:int(limit)]
+    return json_response({"changes":page,"has_more":len(rows)>len(page)})
+
 @app.post("/_test/export")
 @app.get("/_test/export")
 async def export_state():
@@ -414,6 +643,7 @@ async def export_state():
         for d in snap["dossiers"].values():
             if d["state"]=="building":d["state"]="ready" if d["researched_at"] else "failed"
         snap["clock"]=state["clock"]
+        if isinstance(snap.get("idem"),dict):snap["idem"]=[{"uid":k[0],"key":k[1],**v} for k,v in snap["idem"].items()]
         snap["idem"]=[{"uid":k[0],"key":k[1],**v} for k,v in snap["idem"].items()]
     return json_response({"track":"dossier","format_version":1,"state":snap})
 
@@ -428,6 +658,7 @@ async def import_state(req: Request):
         required=("users","emails","tokens","dossiers","idem","clock")
         if any(k not in s for k in required) or not all(isinstance(s[k],dict) for k in ("users","emails","tokens","dossiers")) or not isinstance(s["idem"],list):raise ValueError()
         imported=copy.deepcopy(s)
+        imported.setdefault("feed",[]);imported.setdefault("next_seq",len(imported["feed"])+1);imported.setdefault("build_seq",0)
         from research import ranked_candidates
         if not isinstance(imported["clock"],(str,type(None))):raise ValueError()
         idem={}
@@ -435,13 +666,28 @@ async def import_state(req: Request):
             idem[(it["uid"],it["key"]) ]={"signature":it["signature"],"response":it["response"]}
         imported["idem"]=idem
         for domain,d in imported["dossiers"].items():
-            if norm_domain(domain)!=domain or d["domain"]!=domain or not isinstance(d["fields"],dict) or set(d["fields"])!=set(FIELDS):raise ValueError()
+            if norm_domain(domain)!=domain or d["domain"]!=domain or not isinstance(d["fields"],dict) or not set(FIELDS).issubset(d["fields"]):raise ValueError()
+            d["fields"].setdefault("executives",{"value":None,"status":"unknown","true_from":None,"learned_at":None,"citations":[],"candidates":[]})
             for field in FIELDS:
                 d["fields"][field].setdefault("candidates",[])
                 if d["fields"][field].get("status") not in ("known","unknown","contested"):raise ValueError()
                 if not d["fields"][field]["candidates"] and d.get("researched_at") and d["state"] in ("ready","failed"):
                     d["fields"][field]["candidates"]=ranked_candidates(domain,field,d.get("served_pages",[]),d.get("researched_at"))
                     select_imported(d["fields"][field])
+            if "builds" not in d:
+                if d.get("researched_at"):
+                    pages=d.get("served_pages",[])
+                    learned=d["researched_at"]
+                    for field in FIELDS:
+                        for c in d["fields"][field].get("candidates",[]):
+                            c.setdefault("true_from",None);c.setdefault("learned_at",c.get("retrieved_at") or learned)
+                    d["fields"].setdefault("executives",{"value":None,"status":"unknown","true_from":None,"learned_at":None,"citations":[],"candidates":[]})
+                    for c in d["fields"].get("executives",{}).get("candidates",[]):c.setdefault("true_from",None);c.setdefault("learned_at",learned)
+                    d["builds"]=[{"order":1,"time":learned,"outcome":"ready","spent_units":d.get("spent_units",0),"pages":pages,"fields":copy.deepcopy(d["fields"])}]
+                    imported["build_seq"]=max(imported["build_seq"],1)
+                else:d["builds"]=[]
+            d.setdefault("field_history",{f:[] for f in ALL_FIELDS})
+            for field in ALL_FIELDS:d["field_history"].setdefault(field,[])
         for uid,u in imported["users"].items():
             if not isinstance(u,dict) or u.get("id")!=uid or not isinstance(u.get("password_hash"),str):raise ValueError()
         if any(not isinstance(t,str) or not isinstance(uid,str) for t,uid in imported["tokens"].items()):raise ValueError()
@@ -449,6 +695,7 @@ async def import_state(req: Request):
     with lock:
         imported["generation"]=state.get("generation",0)+1
         state=imported
+        persist_state()
     return Response(status_code=204)
 
 def imported_candidates(domain,field,d):

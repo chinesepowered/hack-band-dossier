@@ -1,4 +1,4 @@
-# Stage 2 requirements checklist (Stage 1 contracts remain binding)
+# Stage 3 requirements checklist (Stages 1 and 2 remain binding)
 
 | Requirement | Location | Verification |
 |---|---|---|
@@ -22,3 +22,17 @@
 | 375px and desktop usability, focus, contrast, no horizontal overflow | app.py embedded styles | onsen-shot/screenshots |
 | Stage-1 economics carry-forward: minimize redundant research while preserving supported accuracy | research.py | Provider call log and spent units |
 | Stage-2 handoff: all endpoints, route behavior, data-testid inventory, import contract and visual states from stage-2.md | app.py, research.py | onsen-check 2, direct route/accessibility/viewport tests |
+| Stage 3 candidate value dates, page Effective/Published parsing and candidate learned-at continuity | research.py, app.py | API snapshots, temporal parse cases |
+| Seven fields including executive title candidates and selection | app.py, research.py | Sample corpus executive views and API checks |
+| Initial/change/correction histories and exactly-once feed sequencing | app.py | Builds with repeated values, corrections and concurrency |
+| as_of build snapshot lookup and true_at URL version replacement | app.py | Boundary/API temporal tests |
+| Stage 1/2 upgrade synthesis and Stage 3 history/feed round-trip | app.py | Export/import compatibility scenarios |
+| Durable state after abrupt service restart | app.py | Stop/restart session/token/dossier/feed replay checks |
+| Candidate/selected `true_from`, `learned_at`; effective/publication fallback | research.py, app.py | timestamp unit cases and checker |
+| Executives CFO/COO/CTO per-title candidates, selection, values and history | research.py, app.py | sample/title conflict tests and checker |
+| Build transition history, initial/change/correction classification, same-value no-op | app.py | repeated refresh/no-change/correction cases |
+| Feed entries exactly once with monotonic seq and field/title ordering | app.py state | API sequencing and concurrent refresh tests |
+| `as_of`, `/values?true_at=&as_of=`, URL page-version replacement semantics | app.py | offset/timestamp/version cases and checker |
+| Stage 1/2 import migration and Stage 3 state round-trip including history/feed/builds | app.py | export/import upgrade checker and manual snapshots |
+| Persistent atomic state, tokens, clock, idempotency, feed seq across abrupt restart | app.py, Dockerfile | restart integration check |
+| Carry-forward Stage 2 findings: reduce redundant research cost, broaden missing evidence searches, resolve contested sources/history contract | research.py, app.py | mock logs, candidate sets, checker |

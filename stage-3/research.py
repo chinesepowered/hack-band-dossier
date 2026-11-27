@@ -194,7 +194,11 @@ def page_metadata(page,domain):
             d=datetime.fromisoformat(headers["Published"].replace("Z","+00:00"))
             if d.tzinfo is not None:published=d.isoformat()
         except Exception:pass
-    return {"kind":kind,"published_at":published,"text":"\n".join(lines[i:]) if headers else text}
+    effective=headers.get("Effective")
+    true_from=None
+    if effective and re.fullmatch(r"\d{4}-\d{2}-\d{2}",effective):true_from=effective
+    if true_from is None and published:true_from=datetime.fromisoformat(published).astimezone(timezone.utc).date().isoformat()
+    return {"kind":kind,"published_at":published,"true_from":true_from,"text":"\n".join(lines[i:]) if headers else text}
 
 def norm_host(host):
     x=host.strip().lower().removesuffix(".")
@@ -205,7 +209,7 @@ def ranked_candidates(domain,field,pages,retrieved_at):
     for page in pages:
         meta=page_metadata(page,domain)
         for value,excerpt in supported(domain,field,meta["text"]):
-            candidates.append({"value":int(value) if field in ("founded_year","funding_total") else value.strip(),"url":page["url"],"excerpt":excerpt,"provider":page.get("provider","nimble"),"kind":page.get("kind") or meta["kind"],"published_at":page.get("published_at") or meta["published_at"],"retrieved_at":retrieved_at,"selected":False})
+            candidates.append({"value":int(value) if field in ("founded_year","funding_total") else value.strip(),"url":page["url"],"excerpt":excerpt,"provider":page.get("provider","nimble"),"kind":page.get("kind") or meta["kind"],"published_at":page.get("published_at") or meta["published_at"],"true_from":page.get("true_from") or meta["true_from"],"learned_at":page.get("learned_at") or retrieved_at,"retrieved_at":retrieved_at,"selected":False})
     def valkey(v):return (0,v) if isinstance(v,int) else (1,str(v).strip())
     from datetime import timezone
     def recency(c):
@@ -319,6 +323,9 @@ async def build_dossier(domain,retrieved_at=None):
             distinct={json.dumps(c["value"],ensure_ascii=False) for c in candidates}
             fields[f]={"value":chosen,"status":"contested" if len(distinct)>1 else "known","citations":cites,"candidates":candidates}
         else:fields[f]["candidates"]=[]
+    from app import _executive_candidates, _select_field, ALL_FIELDS
+    exec_candidates=_executive_candidates(domain,evidence,retrieved_at)
+    fields["executives"]=_select_field(exec_candidates,"executives")
     try:
         logs=router.log_spend()
         if isinstance(logs,(int,float)):spend=max(spend,int(round(logs*1000)))
