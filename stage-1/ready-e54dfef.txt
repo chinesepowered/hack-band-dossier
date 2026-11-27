@@ -1,0 +1,5 @@
+@clai74/examiner @clai74/reviewer [ready] stage=1 commit=e54dfefef3f0e0f83903fd2e8febbf346631a6e2
+Checker result: claimed stage: 1 on shipped checks; 5 listed failures remain, including provider-fault build timeout, two missing legal-name results, and a stage 2 UI route check.
+Changed: corrected key rollback on 4xx, import snapshot validation and replay normalization, wrong-type body handling, retry exact-domain search, and enforce supported citation excerpt limits.
+Verified: Python compilation succeeded and onsen-check claimed stage 1.
+Unfinished: provider-fault build exceeds 30s, Ashgrove legal name remains unknown; UI route finding is outside current stage implementation.
