@@ -178,12 +178,21 @@ async def build_dossier(domain):
             if extract and cite_urls:
                 extracted=await call(extract,urls=cite_urls,provider="nimble",_cost=len(cite_urls))
                 if extracted is not None:evidence.extend(_pages(extracted,"nimble"))
-    # Search result snippets are only partial. Research citations identify additional
-    # pages and are gathered below within the remaining fixed per-build budget.
+    # Search result snippets are partial. Resolve every returned URL through Nimble
+    # extract, then run a targeted research request with the remaining budget.
     urls=list(dict.fromkeys(p["url"] for p in evidence if p.get("url")))
+    if research and spend+25<=80:
+        fields_schema={"legal_name":{"type":"string"}}
+        query=f"Research {domain}. Identify the legal_name and cite the page and prose sentence that explicitly says it."
+        res=await call(research,query=query,provider="nimble",output_schema={"type":"object","properties":fields_schema},timeout=300,_cost=25)
+        if res is not None:
+            claims.extend(_claims(res));evidence.extend(_pages(res,"nimble"))
+            try: citations=res.model_dump().get("citations",[])
+            except Exception:citations=[]
+            urls.extend(c.get("url") for c in citations if isinstance(c,dict) and c.get("url"))
     if extract and urls:
         remaining=max(0,80-spend)
-        urls=urls[:min(remaining,40)]
+        urls=list(dict.fromkeys(urls))[:min(remaining,40)]
         if urls:
             res=await call(extract,urls=urls,provider="nimble",_cost=len(urls))
             if res is not None:evidence.extend(_pages(res,"nimble"))
