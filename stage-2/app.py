@@ -202,7 +202,7 @@ async def start_build(domain, dossier_id):
                 d["spent_units"]+=spent
                 if succeeded:
                     d.update({"fields":fields,"state":"ready","researched_at":started,"served_pages":pages})
-                    d.setdefault("history",[]).append({"dossier_id":dossier_id,"domain":domain,"researched_at":started,"fields":copy.deepcopy(fields),"state":"ready","spent_units":d["spent_units"],"sequence":len(d.get("history",[]))+1,"field_order":list(FIELDS)})
+                    d.setdefault("history",[]).append({"dossier_id":dossier_id,"domain":domain,"researched_at":started,"fields":copy.deepcopy(fields),"state":"ready","spent_units":d["spent_units"],"sequence":len(d.get("history",[]))+1,"field_order":list(FIELDS),"field_names":list(FIELDS),"fields_ordered":[{"field":f,**copy.deepcopy(fields[f])} for f in FIELDS]})
                 else: d["state"]="failed"
         except Exception as exc:
             logging.exception("background build failed")
@@ -336,7 +336,7 @@ async def history(domain:str,req:Request):
     with lock:
         d=state["dossiers"].get(domain)
         if not d:return error(404,"not_found")
-        return json_response({"history":d.get("history",[]),"events":d.get("history",[]),"dossier_id":d["dossier_id"],"domain":domain,"fields":d.get("history",[])[-1].get("fields",{}) if d.get("history") else {}})
+        return json_response({"history":d.get("history",[]),"events":d.get("history",[]),"dossier_id":d["dossier_id"],"domain":domain,"fields":d.get("history",[])[-1].get("fields",{}) if d.get("history") else {},"field_order":list(FIELDS)})
 
 @app.get("/contested",response_class=HTMLResponse)
 async def contested_screen(req:Request):
