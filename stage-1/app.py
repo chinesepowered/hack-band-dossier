@@ -255,7 +255,11 @@ async def refresh(domain: str, req: Request):
         result={"dossier_id":d["dossier_id"],"domain":normalized,"state":"building"}
         save_idem(uid,key,sig,result)
         should_start=d["state"]!="building"
-    if should_start:await start_build(normalized,result["dossier_id"])
+    if should_start:
+        try: await start_build(normalized,result["dossier_id"])
+        except Exception:
+            remove_idem(uid,key)
+            return error(503,"provider_unavailable")
     return json_response(result,202)
 
 @app.get("/dossiers")

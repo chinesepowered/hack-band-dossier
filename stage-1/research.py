@@ -79,11 +79,21 @@ def values_for(field,s,domain):
     for m in re.finditer(re.escape(company),s,re.I):
         tail=s[m.end():]
         words=re.match(r"(?:\s+(?:[A-Z][a-z]+|[A-Z]{2,}))*",tail)
+        for suffix in sorted(LEGAL,key=len,reverse=True):
+            sm=re.match(r"\s+"+re.escape(suffix)+r"(?![A-Za-z0-9])",tail,re.I)
+            if sm:
+                words=re.match(r"(?:\s+(?:[A-Z][a-z]+|[A-Z]{2,}))*",tail[:sm.start()])
+                break
+        if words.end()>0 and re.search(r"[A-Z]$",words.group()):
+            # A legal suffix may be adjacent to the identifier's following space;
+            # longest company-word matching can only consume it if it is itself a word.
+            pass
         base=s[m.start():m.end()+words.end()]
         remaining=tail[words.end():]
         suffix_match=None
         for suffix in sorted(LEGAL,key=len,reverse=True):
-            sm=re.match(r"(?:,\s|\s)"+re.escape(suffix)+r"(?![A-Za-z0-9])",remaining)
+            pattern=r"(?:,\s|\s)"+re.escape(suffix)+r"(?![A-Za-z0-9])"
+            sm=re.match(pattern,remaining,re.I)
             if sm:suffix_match=sm;break
         if suffix_match:out.append((base+suffix_match.group()).strip())
         elif not any(v.startswith(base) for v in out):out.append(base.strip())
@@ -128,7 +138,12 @@ async def build_dossier(domain):
                 return None
             with budget_lock: successful+=1
             return r
-        except Exception:return None
+        except Exception as e:
+            if isinstance(e,(TimeoutError,ConnectionError)) or "connect" in str(e).lower() or "timeout" in str(e).lower():
+                with budget_lock:successful+=0
+            else:
+                with budget_lock:spend-=cost
+            return None
     async def call(fn,*args,**kwargs):
         cost=kwargs.pop("_cost",0)
         result=await asyncio.wait_for(asyncio.get_running_loop().run_in_executor(None,lambda:call_sync(fn,*args,**kwargs,_cost=cost)),timeout=max(30,300-(time.monotonic()-start)))
