@@ -36,6 +36,7 @@
 | Restart recovery for running builds/batches with persisted reservations and idempotency | app.py | Abrupt restart + batch replay checks |
 | Stage 1–3 import/export compatibility and preserved origins/history/feed | app.py | Upgrade fixtures/checker |
 | Carry-forward: Stage 2 research cost/evidence gaps and Stage 3 first-ready history, feed/origins gaps | stage 4 implementation | Re-check against Stage 4 checker; report unresolved evidence |
+| Stage 4 lineage origins, investors, batch validation/shared budget, provider retries and restart batch recovery | app.py, research.py | Stage 4 mock call logs, API checks and checker |
 | Candidate/selected `true_from`, `learned_at`; effective/publication fallback | research.py, app.py | timestamp unit cases and checker |
 | Executives CFO/COO/CTO per-title candidates, selection, values and history | research.py, app.py | sample/title conflict tests and checker |
 | Build transition history, initial/change/correction classification, same-value no-op | app.py | repeated refresh/no-change/correction cases |

@@ -270,7 +270,7 @@ def ranked_candidates(domain,field,pages,retrieved_at):
     if candidates:candidates[0]["selected"]=True
     return candidates
 
-async def build_dossier(domain,retrieved_at=None):
+async def build_dossier(domain,retrieved_at=None,budget_cap=None):
     """Research only through WebRouter; best-effort and strictly bounded to 80 units."""
     try:
         from web_router import WebRouter
@@ -283,19 +283,25 @@ async def build_dossier(domain,retrieved_at=None):
     def call_sync(fn,*args,**kwargs):
         cost=kwargs.pop("_cost",0)
         nonlocal spend,successful
-        with budget_lock:
-            if spend+cost>80:return None
+        shared_lock=budget_lock if budget_cap is None else budget_cap.get("lock",budget_lock)
+        with shared_lock:
+            if spend+cost>80 or budget_cap is not None and budget_cap["used"]+cost>budget_cap["limit"]:return None
             spend+=cost
+            if budget_cap is not None:budget_cap["used"]+=cost
         try:
             r=fn(*args,**kwargs)
             if _provider_error(r):
-                with budget_lock: spend-=cost
+                with budget_lock:
+                    spend-=cost
+                    if budget_cap is not None:budget_cap["used"]-=cost
                 return None
             with budget_lock: successful+=1
             return r
         except Exception as e:
             if not (isinstance(e,(TimeoutError,ConnectionError)) or "connect" in str(e).lower() or "timeout" in str(e).lower()):
-                with budget_lock:spend-=cost
+                with budget_lock:
+                    spend-=cost
+                    if budget_cap is not None:budget_cap["used"]-=cost
             return None
     async def call(fn,*args,**kwargs):
         cost=kwargs.pop("_cost",0)

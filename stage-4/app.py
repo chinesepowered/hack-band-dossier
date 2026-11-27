@@ -15,7 +15,8 @@ ALL_FIELDS = FIELDS + ("executives","investors")
 TITLE_FIELDS={"cfo":("chief financial officer","CFO"),"coo":("chief operating officer","COO"),"cto":("chief technology officer","CTO")}
 RANGES = [(1,10),(11,50),(51,200),(201,500),(501,1000),(1001,5000),(5001,10000)]
 lock = threading.RLock()
-state = {"users": {}, "emails": {}, "tokens": {}, "dossiers": {}, "idem": {}, "clock": None,"feed":[],"next_seq":1,"build_seq":0}
+state = {"users": {}, "emails": {}, "tokens": {}, "dossiers": {}, "idem": {}, "clock": None,"feed":[],"next_seq":1,"build_seq":0,"batches":{},"budget_caps":{}}
+batch_budget_locks={}
 
 def now():
     with lock:
@@ -327,6 +328,55 @@ async def get_changes(req:Request,since:str="0",limit:str="50"):
         rows=[x for x in state["feed"] if x["seq"]>int(since)]; page=rows[:int(limit)]
     return json_response({"changes":page,"has_more":len(rows)>len(page)})
 
+@app.post("/batches")
+async def create_batch(req:Request):
+    uid=auth(req)
+    if not uid:return error(401,"unauthenticated")
+    key=idem_key(req)
+    try:o=await body_obj(req)
+    except TypeError:return error(400,"malformed_request")
+    domains=o.get("domains");budget=o.get("budget_units")
+    # Batch validation has explicit 422 semantics for every missing/wrongly typed item.
+    if not isinstance(domains,list) or not domains or len(domains)>50 or not isinstance(budget,int) or isinstance(budget,bool) or not 1<=budget<=100000:return error(422,"validation_failed")
+    try:normed=[norm_domain(x) for x in domains]
+    except Exception:return error(422,"validation_failed")
+    if len(set(normed))!=len(normed):return error(422,"validation_failed")
+    body={"domains":domains,"budget_units":budget}
+    with lock:
+        status,sig=idem_check(uid,key,"POST","/batches",body)
+        if status=="missing":return error(400,"missing_idempotency_key")
+        if status=="invalid":return error(422,"validation_failed")
+        if status=="reuse":return error(409,"idempotency_key_reuse")
+        if status=="replay":return json_response(sig)
+        bid=fresh_id("b");entries=[];to_build=[]
+        for domain in normed:
+            d=state["dossiers"].get(domain)
+            if not d:
+                fields=empty_fields()
+                for f in FIELDS:fields[f].update({"candidates":[],"true_from":None,"learned_at":None})
+                fields["executives"]={"value":None,"status":"unknown","true_from":None,"learned_at":None,"citations":[],"candidates":[]}
+                fields["investors"]={"value":None,"status":"unknown","true_from":None,"learned_at":None,"citations":[],"candidates":[],"origins":[],"corroborated":False,"corroborated_since":None}
+                d={"dossier_id":fresh_id("d"),"domain":domain,"state":"building","researched_at":None,"spent_units":0,"fields":fields,"builds":[],"field_history":{f:[] for f in ALL_FIELDS},"history":[]}
+                state["dossiers"][domain]=d;to_build.append(domain);entries.append({"domain":domain,"state":"building"})
+            else:entries.append({"domain":domain,"state":d["state"]})
+        batch={"batch_id":bid,"owner":uid,"state":"running" if to_build else "done","budget_units":budget,"spent_units":0,"dossiers":entries,"pending":len(to_build)}
+        state.setdefault("batches",{})[bid]=batch
+        cap={"limit":budget,"used":0};state.setdefault("budget_caps",{})[bid]=cap;batch_budget_locks[bid]=threading.Lock()
+        state.setdefault("dossier_batch",{})
+        for domain in to_build:state["dossier_batch"][domain]=bid
+        result={k:batch[k] for k in ("batch_id","state","budget_units","spent_units","dossiers")};save_idem(uid,key,sig,result);persist_state()
+    for domain in to_build:await start_build(domain,state["dossiers"][domain]["dossier_id"])
+    return json_response(result,202)
+
+@app.get("/batches/{batch_id}")
+async def get_batch(batch_id:str,req:Request):
+    uid=auth(req)
+    if not uid:return error(401,"unauthenticated")
+    with lock:
+        b=state.get("batches",{}).get(batch_id)
+        if not b or b.get("owner")!=uid:return error(404,"not_found")
+        return json_response({k:b[k] for k in ("batch_id","state","budget_units","spent_units","dossiers")})
+
 @app.get("/health")
 async def health(): return json_response({"status":"ok"})
 
@@ -442,7 +492,11 @@ async def start_build(domain, dossier_id):
     def run_sync():
         try:
             logging.info("build worker started for %s",domain)
-            fields, spent, succeeded, pages=asyncio.run(build_dossier(domain,started))
+            budget_cap=None
+            with lock:
+                batch_id=state.get("dossier_batch",{}).get(domain)
+                if batch_id:budget_cap=state.get("budget_caps",{}).get(batch_id)
+            fields, spent, succeeded, pages=asyncio.run(build_dossier(domain,started,budget_cap=budget_cap))
             with lock:
                 d=state["dossiers"].get(domain)
                 if generation != state.get("generation",0) or not d or d["dossier_id"]!=dossier_id: return
@@ -476,10 +530,12 @@ async def start_build(domain, dossier_id):
                     ordered={f:copy.deepcopy(new_fields[f]) for f in ALL_FIELDS}
                     d.setdefault("history",[]).append({"dossier_id":dossier_id,"domain":domain,"researched_at":started,"fields":ordered,"state":"ready","spent_units":d["spent_units"],"sequence":len(d.get("history",[]))+1,"field_order":list(FIELDS),"field_names":list(FIELDS),"fields_ordered":[{"field":f,**copy.deepcopy(ordered[f])} for f in FIELDS],"field_values":[ordered[f].get("value") for f in FIELDS],"ordered_fields":[ordered[f] for f in FIELDS],"fields_by_name":ordered,"field_values_by_name":{f:ordered[f].get("value") for f in FIELDS}})
                     persist_state()
+                    update_batch_build(domain,spent,"ready")
                 else:
                     d["state"]="failed"
                     state["build_seq"]+=1;d.setdefault("builds",[]).append({"order":state["build_seq"],"time":started,"outcome":"failed","spent_units":spent,"pages":[]})
                     persist_state()
+                    update_batch_build(domain,spent,"failed")
         except Exception as exc:
             logging.exception("background build failed")
             with lock:
@@ -504,6 +560,18 @@ def idem_check(uid,key,method,path,body):
         if old["signature"]!=signature: return "reuse",None
         return "replay",old["response"]
     return "new",signature
+
+def update_batch_build(domain,spent,outcome):
+    with lock:
+        batch_id=state.get("dossier_batch",{}).get(domain)
+        if not batch_id:return
+        batch=state.get("batches",{}).get(batch_id)
+        if not batch:return
+        batch["spent_units"]+=spent
+        entry=next((x for x in batch.get("dossiers",[]) if x["domain"]==domain),None)
+        if entry:entry["state"]="ready" if outcome=="ready" else "failed"
+        if not any(x.get("state")=="building" for x in batch.get("dossiers",[])):batch["state"]="done"
+        persist_state()
 
 def save_idem(uid,key,sig,response):
     if sig is not None:
