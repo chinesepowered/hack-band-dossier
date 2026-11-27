@@ -66,8 +66,9 @@ def values_for(field,s,domain):
     if field=="hq_city":
         out=[]
         for p in PHRASES[field]:
-            m=re.search(r"(?<![A-Za-z0-9])"+re.escape(p)+r"\s+((?:[A-Z][a-z]+(?:[-'][A-Z][a-z]+)?)(?:[ -](?:[A-Z][a-z]+(?:[-'][A-Z][a-z]+)?))*)",s,re.I)
-            if m:out.append(m.group(1))
+            for phrase in re.finditer(re.escape(p),s,re.I):
+                m=re.match(r"\s+((?:[A-Z][a-z]+(?:[-'][A-Z][a-z]+)?)(?:[ -](?:[A-Z][a-z]+(?:[-'][A-Z][a-z]+)?))*)",s[phrase.end():])
+                if m:out.append(m.group(1))
         return out
     if field=="ceo":
         # Remove company-name and CEO phrases, then identify two/three capitalized tokens.
@@ -80,10 +81,7 @@ def values_for(field,s,domain):
     # Values start at a company identifier and are bounded by the legal-name
     # statement phrase. Prefer the longest matching legal entity within this span.
     for m in re.finditer(re.escape(company),s,re.I):
-        phrase_end=[x.end() for p in PHRASES["legal_name"] for x in re.finditer(re.escape(p),s,re.I) if x.end()>m.end()]
-        stop=max(phrase_end,default=len(s))
         tail=s[m.end():]
-        tail=tail[:max(0,stop-m.end())]
         words=re.match(r"(?:\s+(?:[A-Z][a-z]+|[A-Z]{2,}))*",tail)
         for suffix in sorted(LEGAL,key=len,reverse=True):
             sm=re.match(r"\s+"+re.escape(suffix)+r"(?![A-Za-z0-9])",tail,re.I)
@@ -142,6 +140,15 @@ def supported(domain, field, text):
                     if after and after not in " ,.!?":continue
                     post.append(val);break
             if post and len(set(post))==1:result.append((post[0],normalized))
+        elif field=="legal_name" and vals:
+            phrase_hits=[m for p in PHRASES[field] for m in re.finditer(re.escape(p),normalized,re.I)]
+            # Prefer an explicit legal-form name following the field phrase. Ignore
+            # the bare identifier occurrence which merely names the company.
+            selected=[]
+            for val in vals:
+                if val.strip().lower()==company.lower():continue
+                if any((idx:=normalized.lower().find(val.lower(),h.end()))>=0 and idx-h.end()<100 for h in phrase_hits):selected.append(val)
+            if selected and len(set(selected))==1:result.append((selected[0],normalized))
         elif field=="founded_year" and vals:
             for hit in [m for p in PHRASES[field] for m in re.finditer(re.escape(p),normalized,re.I)]:
                 following=[m for m in re.finditer(r"(?<![A-Za-z0-9])(?:18|19|20)\d{2}(?![A-Za-z0-9])",normalized[hit.end():])]
@@ -268,6 +275,14 @@ async def build_dossier(domain,retrieved_at=None):
         if urls:
             res=await call(extract,urls=urls,provider="nimble",_cost=len(urls))
             if res is not None:evidence.extend(_pages(res,"nimble"))
+    # Gather source pages for all distinct claims, even when the claims will later
+    # fail the independent support parser.
+    claim_urls=list(dict.fromkeys(rc.get("url") for c in claims for rc in c.get("citations",[]) if rc.get("url")))
+    existing={p.get("url") for p in evidence}
+    claim_urls=[u for u in claim_urls if u not in existing][:max(0,80-spend)]
+    if extract and claim_urls:
+        extracted=await call(extract,urls=claim_urls,provider="nimble",_cost=len(claim_urls),provider_options={"render":True})
+        if extracted is not None:evidence.extend(_pages(extracted,"nimble"))
     fields=_field_empty()
     retrieved_at=retrieved_at or datetime.now(timezone.utc).isoformat()
     for f in FIELDS:
