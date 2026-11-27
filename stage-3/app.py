@@ -191,7 +191,7 @@ def record_build_transition(d,old_fields,new_fields,build_time,first_ready=False
             if after.get("value") is not None:hist[field].append({**history_value(after),"type":"initial"})
             continue
         if before.get("value")==after.get("value"):continue
-        initial=not d.get("builds")
+        initial=not hist[field]
         typ="initial" if initial else "change"
         if field=="executives" and before.get("value") and after.get("value"):
             old={m["title"]:m["name"] for m in before["value"]};new={m["title"]:m["name"] for m in after["value"]}
@@ -364,6 +364,7 @@ async def start_build(domain, dossier_id):
             with lock:
                 d=state["dossiers"].get(domain)
                 if generation != state.get("generation",0) or not d or d["dossier_id"]!=dossier_id: return
+                current_order=state["build_seq"]
                 d["spent_units"]+=spent
                 if succeeded:
                     old=copy.deepcopy(d.get("fields",{}))
