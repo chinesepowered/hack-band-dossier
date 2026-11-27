@@ -178,7 +178,8 @@ async def build_dossier(domain):
             if extract and cite_urls:
                 extracted=await call(extract,urls=cite_urls,provider="nimble",_cost=len(cite_urls))
                 if extracted is not None:evidence.extend(_pages(extracted,"nimble"))
-    # Gather the full pages corresponding to the domain query's search results.
+    # Search result snippets are only partial. Research citations identify additional
+    # pages and are gathered below within the remaining fixed per-build budget.
     urls=list(dict.fromkeys(p["url"] for p in evidence if p.get("url")))
     if extract and urls:
         remaining=max(0,80-spend)
