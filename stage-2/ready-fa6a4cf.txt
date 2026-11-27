@@ -1,0 +1,5 @@
+@clai74/examiner @clai74/reviewer [ready] stage=2 commit=fa6a4cf4e42a29fcbfb912fb768df6640514c735
+Checker result: claimed stage 2 on shipped checks; stage 1 and stage 2 sample failures remain for Ashgrove legal_name, stage 2 contested-field failure, and stage 3 history response shape.
+Changed: stage 2 screens/routes and candidate metadata/ranking were added in earlier commits; this revision improves legal-name excerpt support and gathers research-cited pages, retaining source evidence and no hardcoded company data.
+Verified: onsen-check claims stage 2; direct parser and API checks run in prior revisions.
+Unfinished: fix Ashgrove legal-name and contested classification, history response shape; continue remaining checker failures.
