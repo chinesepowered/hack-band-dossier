@@ -124,7 +124,8 @@ async def build_dossier(domain):
             if not _provider_error(r):successful+=1
             else:return None
             return r
-        except Exception:return None
+        except Exception:
+            return None
     # Establish the required one successful exact-domain search, with full pages preferred.
     search=getattr(router,"search",None)
     research=getattr(router,"research",None)
