@@ -115,15 +115,22 @@ def supported(domain, field, text):
             result.append((str(vals[0]),normalized))
         elif field in ("headcount_range","funding_total") and vals:
             ph=[m for p in PHRASES[field] for m in re.finditer(re.escape(p),normalized,re.I)]
-            if ph:
-                start=max(ph,key=lambda m:m.start()).start()
-                after=[]
-                for p in ph:
-                    if p.start()>=start:
-                        after.extend((m.start(),v) for v in vals for m in re.finditer(r"(?<![A-Za-z0-9,.])"+re.escape(str(v))+r"(?![A-Za-z0-9,.])",normalized[p.end():]))
-                if after:
-                    nearest=sorted(after,key=lambda z:z[0])[0][1]
-                    result.append((str(nearest),normalized))
+            after=[]
+            for phrase in ph:
+                num_pattern=r"(?<![A-Za-z0-9,.])(?:\$\s*)?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?(?:\s*(?:k|m|mn|bn)|\s+(?:thousand|million|billion)\s+dollars?)?(?![A-Za-z0-9,.])"
+                for match in re.finditer(num_pattern,normalized[phrase.end():],re.I):
+                    raw=match.group()
+                    if field=="headcount_range":
+                        n=int(raw.replace(",","")); value=next((label for lo,hi,label in RANGES if lo<=n<=hi),None)
+                    else:
+                        span_start=phrase.end()+match.start();span_end=phrase.end()+match.end()
+                        suffix=normalized[span_end:]
+                        amt=re.match(r"\s*(?:(?:k|m|mn|bn)|(?:thousand|million|billion)\s+dollars?|dollars|US dollars)?",suffix,re.I)
+                        raw_amount=normalized[span_start:span_end]+(amt.group() if amt else "")
+                        matches=_amounts(raw_amount)
+                        value=matches[0] if matches else None
+                    if value is not None and value in vals:after.append((phrase.end()+match.start(),value))
+            if after:result.append((str(sorted(after,key=lambda z:z[0])[0][1]),normalized))
         elif field=="legal_name" and vals:
             phrase_hits=[m for p in PHRASES[field] for m in re.finditer(re.escape(p),normalized,re.I)]
             post=[]
@@ -143,15 +150,6 @@ def supported(domain, field, text):
             if post:
                 longest=max(post,key=len)
                 result.append((longest,normalized))
-        elif field=="legal_name" and vals:
-            phrase_hits=[m for p in PHRASES[field] for m in re.finditer(re.escape(p),normalized,re.I)]
-            # Prefer an explicit legal-form name following the field phrase. Ignore
-            # the bare identifier occurrence which merely names the company.
-            selected=[]
-            for val in vals:
-                if val.strip().lower()==company.lower():continue
-                if any((idx:=normalized.lower().find(val.lower(),h.end()))>=0 and idx-h.end()<100 for h in phrase_hits):selected.append(val)
-            if selected and len(set(selected))==1:result.append((selected[0],normalized))
         elif field=="founded_year" and vals:
             chosen=[]
             for hit in [m for p in PHRASES[field] for m in re.finditer(re.escape(p),normalized,re.I)]:
