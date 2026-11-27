@@ -186,7 +186,7 @@ def record_build_transition(d,old_fields,new_fields,build_time,first_ready=False
         after=new_fields.get(field,{"value":None,"true_from":None,"learned_at":None,"citations":[]})
         if first_ready and before.get("value") is None and after.get("value") is None:continue
         if before.get("value")==after.get("value"):continue
-        initial=not hist[field]
+        initial=not d.get("builds") or not hist[field]
         typ="initial" if initial else "change"
         if field=="executives" and before.get("value") and after.get("value"):
             old={m["title"]:m["name"] for m in before["value"]};new={m["title"]:m["name"] for m in after["value"]}
