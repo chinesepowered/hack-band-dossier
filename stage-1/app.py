@@ -158,6 +158,9 @@ def idem_check(uid,key,method,path,body):
 def save_idem(uid,key,sig,response):
     if sig is not None: state["idem"][(uid,key)]={"signature":sig,"response":copy.deepcopy(response)}
 
+def remove_idem(uid,key):
+    with lock: state["idem"].pop((uid,key),None)
+
 @app.post("/dossiers")
 async def create_dossier(req: Request):
     uid=auth(req)
@@ -210,7 +213,9 @@ async def refresh(domain: str, req: Request):
     except Exception:return error(422,"validation_failed")
     with lock:
         d=state["dossiers"].get(normalized)
-        if not d:return error(404,"not_found")
+        if not d:
+            remove_idem(uid,key)
+            return error(404,"not_found")
         result={"dossier_id":d["dossier_id"],"domain":normalized,"state":"building"}
         save_idem(uid,key,sig,result)
         should_start=d["state"]!="building"
