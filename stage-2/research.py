@@ -143,12 +143,11 @@ def supported(domain, field, text):
                     post.append(val);break
             if post and len(set(post))==1:result.append((post[0],normalized))
         elif field=="founded_year" and vals:
-            statement_hits=[m for p in PHRASES[field] for m in re.finditer(re.escape(p),normalized,re.I)]
-            chosen=[]
-            for hit in statement_hits:
-                post=[v for v in vals if (idx:=normalized.lower().find(str(v),hit.end()))>=0 and idx-hit.end()<40]
-                if post:chosen.extend(post)
-            if chosen:result.append((str(chosen[0]),normalized))
+            for hit in [m for p in PHRASES[field] for m in re.finditer(re.escape(p),normalized,re.I)]:
+                following=[m for m in re.finditer(r"(?<![A-Za-z0-9])(?:18|19|20)\d{2}(?![A-Za-z0-9])",normalized[hit.end():])]
+                if following:
+                    v=int(following[0].group())
+                    if v in vals:result.append((str(v),normalized))
     return result
 
 def _field_empty():return {f:{"value":None,"status":"unknown","citations":[]} for f in FIELDS}
@@ -185,7 +184,7 @@ def ranked_candidates(domain,field,pages,retrieved_at):
     for page in pages:
         meta=page_metadata(page,domain)
         for value,excerpt in supported(domain,field,meta["text"]):
-            candidates.append({"value":int(value) if field in ("founded_year","funding_total") else value.strip(),"url":page["url"],"excerpt":excerpt,"provider":page.get("provider","nimble"),"kind":meta["kind"],"published_at":meta["published_at"],"retrieved_at":retrieved_at,"selected":False})
+            candidates.append({"value":int(value) if field in ("founded_year","funding_total") else value.strip(),"url":page["url"],"excerpt":excerpt,"provider":page.get("provider","nimble"),"kind":page.get("kind") or meta["kind"],"published_at":page.get("published_at") or meta["published_at"],"retrieved_at":retrieved_at,"selected":False})
     def valkey(v):return (0,v) if isinstance(v,int) else (1,str(v).strip())
     candidates.sort(key=lambda c:(AUTHORITY.get(c.get("kind") or "aggregator",2),-datetime.fromisoformat(c["published_at"]).timestamp() if c.get("published_at") else float("inf"),c["url"],PROVIDER_ORDER.get(c["provider"],99),valkey(c["value"])))
     if candidates:candidates[0]["selected"]=True
@@ -235,16 +234,17 @@ async def build_dossier(domain,retrieved_at=None):
     extract=getattr(router,"extract",None)
     res=None
     if search:
-        # Exact-domain fast search returns full served text for the corpus while
-        # staying within the research budget and avoiding redundant search calls.
+        # Exact-domain lite query is mandatory. A fast search with that exact query
+        # gathers complete page texts from Nimble's served result bodies.
         for _ in range(4):
-            res=await call(search,query=domain,provider="nimble",search_depth="fast",max_results=10,_cost=5)
+            res=await call(search,query=domain,provider="nimble",search_depth="deep",max_results=10,_cost=15)
             if res is not None:break
             await asyncio.sleep(1.05)
         if res is not None:evidence.extend(_pages(res,"nimble"))
         # Search responses sometimes expose a body only in their description/snippet.
         # Keep every text field verbatim as served; later extract calls gather full text.
-    # Research is optional and costs 25 units; search/extract evidence is prioritized.
+    # One all-fields research run is retained as an evidence source. Its cited page
+    # URLs are extracted below, even when its structured values do not validate.
     if research and spend+25<=80:
         fields_schema={"legal_name":{"type":"string"},"hq_city":{"type":"string"},"ceo":{"type":"string"},"founded_year":{"type":"integer"},"headcount_range":{"type":"string"},"funding_total":{"type":"integer"}}
         query=f"Research {domain}. Identify legal_name, hq_city, ceo, founded_year, headcount_range and funding_total. Provide cited claims for supported values."
@@ -318,7 +318,11 @@ def _pages(obj,provider):
             if item.get("content")=="" and isinstance(item.get("description"),str):text=item["description"]
             if isinstance(item.get("content"),list):text="\n".join(str(x.get("text","")) for x in item["content"] if isinstance(x,dict))
             if not text and isinstance(item.get("snippet"),str):text=item["snippet"]
-            if url and isinstance(text,str):pages.append({"url":url,"text":text,"provider":provider})
+            if url and isinstance(text,str):
+                p={"url":url,"text":text,"provider":provider}
+                meta=page_metadata(p,urlsplit(url).hostname or "")
+                p.update({"kind":meta["kind"],"published_at":meta["published_at"],"text":meta["text"]})
+                pages.append(p)
             for key in ("results","data","pages","items","citations","sources"): 
                 if isinstance(item.get(key),list):
                     for x in item[key]:add(x)
