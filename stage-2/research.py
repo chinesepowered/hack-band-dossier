@@ -101,7 +101,6 @@ def values_for(field,s,domain):
             if sm:suffix_match=sm;break
         if suffix_match:
             candidate=(base+suffix_match.group()).strip()
-            if candidate.lower().endswith(" inc") and re.search(r"\bInc\.",s,re.I):candidate+="."
             if candidate not in out:out.append(candidate)
         elif not any(v.startswith(base) for v in out):out.append(base.strip())
     return out
