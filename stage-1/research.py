@@ -71,15 +71,22 @@ def values_for(field,s,domain):
         x=re.sub(re.escape(company)," ",s,flags=re.I)
         for p in PHRASES[field]:x=re.sub(re.escape(p)," ",x,flags=re.I)
         return [m.group() for m in re.finditer(r"(?<![A-Za-z0-9])(?:[A-Z][a-z]+(?:[-'][A-Z][a-z]+)?\s+){1,2}[A-Z][a-z]+(?:[-'][A-Z][a-z]+)?(?![A-Za-z0-9])",x)]
+    if not any(_words_match(s,p) for p in PHRASES["legal_name"]):return []
     # Legal name text begins with the company identifier; shortest legal suffix match wins.
     out=[]
-    for m in re.finditer(re.escape(company)+r"(?:\s+[A-Z][a-z]+|\s+[A-Z]{2,})*",s,re.I):
-        base=m.group()
-        rem=s[m.end():]
-        for suffix in LEGAL:
-            sm=re.match(r"(?:,\s|\s)"+re.escape(suffix)+r"(?![A-Za-z0-9])",rem)
-            if sm:out.append((base+sm.group()).strip());break
-        if not any(x.startswith(base) for x in out):out.append(base)
+    # The format starts exactly at the company identifier and ends at the shortest
+    # matching legal-form suffix (or the identifier plus its capitalized words).
+    for m in re.finditer(re.escape(company),s,re.I):
+        tail=s[m.end():]
+        words=re.match(r"(?:\s+(?:[A-Z][a-z]+|[A-Z]{2,}))*",tail)
+        base=s[m.start():m.end()+words.end()]
+        remaining=tail[words.end():]
+        suffix_match=None
+        for suffix in sorted(LEGAL,key=len,reverse=True):
+            sm=re.match(r"(?:,\s|\s)"+re.escape(suffix)+r"(?![A-Za-z0-9])",remaining)
+            if sm:suffix_match=sm;break
+        if suffix_match:out.append((base+suffix_match.group()).strip())
+        elif not any(v.startswith(base) for v in out):out.append(base.strip())
     return out
 
 def supported(domain, field, text):
@@ -87,7 +94,13 @@ def supported(domain, field, text):
     for sentence in _sentences(prose(text)):
         normalized=" ".join(sentence.split())
         vals=values_for(field,normalized,domain)
-        if vals and len(set(map(str,vals)))==1: result.append((str(vals[0]),normalized))
+        if vals and (len(set(map(str,vals)))==1 or field=="legal_name"):
+            if vals:
+                if field=="legal_name":
+                    phrase_positions=[m.start() for p in PHRASES[field] for m in re.finditer(re.escape(p),normalized,re.I)]
+                    later=[v for v in vals if any((idx:=normalized.lower().find(v.lower(),pos))>=pos and idx-pos<80 and (idx==0 or not normalized[idx-1].isalnum()) for pos in phrase_positions)]
+                    vals=later or vals
+                result.append((str(vals[0]),normalized))
     return result
 
 def _field_empty():return {f:{"value":None,"status":"unknown","citations":[]} for f in FIELDS}
