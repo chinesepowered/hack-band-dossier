@@ -282,6 +282,20 @@ async def build_dossier(domain,retrieved_at=None):
     retrieved_at=retrieved_at or datetime.now(timezone.utc).isoformat()
     for f in FIELDS:
         candidates=ranked_candidates(domain,f,evidence,retrieved_at)
+        if f=="legal_name" and not candidates and research and spend+25<=80:
+            schema={x:{"type":"integer" if x in ("founded_year","funding_total") else "string"} for x in FIELDS}
+            query=f"Research {domain}; find the company's registered legal_name, hq_city, ceo, founded_year, headcount_range and funding_total. Return cited evidence."
+            res=await call(research,query=query,provider="nimble",output_schema={"type":"object","properties":schema},timeout=300,_cost=25)
+            if res is not None:
+                claims.extend(_claims(res)); evidence.extend(_pages(res,"nimble"))
+                try: cited=res.model_dump().get("citations",[])
+                except Exception:cited=[]
+                missing=list(dict.fromkeys(c.get("url") for c in cited if isinstance(c,dict) and c.get("url") and c.get("url") not in {p.get("url") for p in evidence}))
+                missing=missing[:max(0,80-spend)]
+                if extract and missing:
+                    ex=await call(extract,urls=missing,provider="nimble",_cost=len(missing),provider_options={"render":True})
+                    if ex is not None:evidence.extend(_pages(ex,"nimble"))
+                candidates=ranked_candidates(domain,f,evidence,retrieved_at)
         # Read every page cited by research even if the claim itself is unsupported;
         # only the page's own prose can yield a candidate.
         for c in claims:
