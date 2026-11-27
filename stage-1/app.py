@@ -1,4 +1,4 @@
-import asyncio, copy, hashlib, json, os, re, secrets, threading, uuid
+import asyncio, copy, hashlib, json, os, re, secrets, threading, uuid, logging
 from datetime import datetime, timezone
 from typing import Any
 
@@ -70,6 +70,8 @@ def run_background_test(domain):
         return result
     except Exception as e:
         return e
+
+logging.basicConfig(level=logging.INFO)
 
 def seed_user(u):
     email=u["email"].strip().lower(); uid=u.get("id") or fresh_id("u")
@@ -152,6 +154,7 @@ async def start_build(domain, dossier_id):
                     d.update({"fields":fields,"state":"ready","researched_at":started})
                 else: d["state"]="failed"
         except Exception as exc:
+            logging.exception("background build failed")
             with lock:
                 d=state["dossiers"].get(domain)
                 if generation==state.get("generation",0) and d and d["dossier_id"]==dossier_id:
