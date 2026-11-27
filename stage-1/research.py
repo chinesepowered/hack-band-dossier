@@ -118,13 +118,13 @@ async def build_dossier(domain):
     research=getattr(router,"research",None)
     extract=getattr(router,"extract",None)
     if search:
-        res=await call(search,query=domain,provider="nimble",search_depth="fast",max_results=10,_cost=5)
+        res=await call(search,query=domain,provider="nimble",search_depth="lite",max_results=10,_cost=1)
         if res is not None: evidence.extend(_pages(res,"nimble"))
     # One Nimble research request provides candidate claims; it is retained only when cited support agrees.
     if research and spend+25<=80:
         fields_schema={f:{"type":["string","integer","null"]} for f in FIELDS}
         query=f"Research {domain}: determine the company's legal_name, hq_city, ceo, founded_year, headcount_range, and funding_total."
-        res=await call(research,query=query,provider="nimble",output_schema={"type":"object","properties":fields_schema},_cost=25)
+        res=await call(research,query=query,provider="nimble",output_schema={"type":"object","properties":fields_schema},timeout=300,_cost=25)
         if res is not None: claims.extend(_claims(res))
     # Gather supporting evidence using a company-name query in addition to the required domain query.
     if search and spend+5<=80:
