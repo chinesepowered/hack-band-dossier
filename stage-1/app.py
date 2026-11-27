@@ -144,6 +144,7 @@ async def start_build(domain, dossier_id):
     async def run_async():
         try:
             logging.info("build coroutine started for %s",domain)
+            await asyncio.sleep(0)
             fields, spent, succeeded=await build_dossier(domain)
             with lock:
                 d=state["dossiers"].get(domain)
