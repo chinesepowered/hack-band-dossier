@@ -203,11 +203,14 @@ async def create_dossier(req: Request):
         if status=="invalid":return error(422,"validation_failed")
         if status=="reuse":return error(409,"idempotency_key_reuse")
         if status=="replay":return json_response(sig)
-    if "domain" in o and not isinstance(o["domain"],str): return error(400,"malformed_request")
-    if not isinstance(o.get("domain"),str): return error(422,"validation_failed")
+    if "domain" in o and not isinstance(o["domain"],str):
+        remove_idem(uid,key); return error(400,"malformed_request")
+    if not isinstance(o.get("domain"),str):
+        remove_idem(uid,key); return error(422,"validation_failed")
     try: domain=norm_domain(o["domain"])
     except TypeError:return error(400,"malformed_request")
-    except Exception:return error(422,"validation_failed")
+    except Exception:
+        remove_idem(uid,key); return error(422,"validation_failed")
     with lock:
         d=state["dossiers"].get(domain)
         if d: result={"dossier_id":d["dossier_id"],"domain":domain,"state":d["state"]}; code=200

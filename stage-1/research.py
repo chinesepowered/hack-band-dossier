@@ -135,14 +135,15 @@ async def build_dossier(domain):
             with budget_lock: successful+=1
             return r
         except Exception as e:
-            if isinstance(e,(TimeoutError,ConnectionError)) or "connect" in str(e).lower() or "timeout" in str(e).lower():
-                with budget_lock:successful+=0
-            else:
+            if not (isinstance(e,(TimeoutError,ConnectionError)) or "connect" in str(e).lower() or "timeout" in str(e).lower()):
                 with budget_lock:spend-=cost
             return None
     async def call(fn,*args,**kwargs):
         cost=kwargs.pop("_cost",0)
-        result=await asyncio.wait_for(asyncio.get_running_loop().run_in_executor(None,lambda:call_sync(fn,*args,**kwargs,_cost=cost)),timeout=max(30,300-(time.monotonic()-start)))
+        try:
+            result=await asyncio.wait_for(asyncio.get_running_loop().run_in_executor(None,lambda:call_sync(fn,*args,**kwargs,_cost=cost)),timeout=max(30,300-(time.monotonic()-start)))
+        except asyncio.TimeoutError:
+            return None
         if result is None:
             # Failed/refused calls do not cost; timeouts/connection failures are charged.
             # WebRouter wraps transport failures, but provider refusal returns structured errors.
@@ -152,9 +153,14 @@ async def build_dossier(domain):
     search=getattr(router,"search",None)
     research=getattr(router,"research",None)
     extract=getattr(router,"extract",None)
+    res=None
     if search:
-        res=await call(search,query=domain,provider="nimble",search_depth="fast",max_results=10,_cost=5)
-        if res is not None: evidence.extend(_pages(res,"nimble"))
+        # A faulted request is free. Retry the exact normalized query until Nimble
+        # answers or the request's overall 300s patience bound is reached.
+        while res is None and time.monotonic()-start<300:
+            res=await call(search,query=domain,provider="nimble",search_depth="fast",max_results=10,_cost=5)
+            if res is None:await asyncio.sleep(0.15)
+        if res is not None:evidence.extend(_pages(res,"nimble"))
         # Search responses sometimes expose a body only in their description/snippet.
         # Keep every text field verbatim as served; later extract calls gather full text.
     # One Nimble research request provides candidate claims; it is retained only when cited support agrees.
@@ -176,7 +182,7 @@ async def build_dossier(domain):
         urls=urls[:remaining]
         if urls:
             res=await call(extract,urls=urls,provider="nimble",_cost=len(urls))
-            if res is not None: evidence.extend(_pages(res,"nimble"))
+            if res is not None:evidence.extend(_pages(res,"nimble"))
     fields=_field_empty()
     for f in FIELDS:
         candidates=[]
@@ -189,7 +195,7 @@ async def build_dossier(domain):
                 val=str(c.get("value"))
                 for rc in c.get("citations",[]):
                     url=rc.get("url"); excerpt=rc.get("excerpt")
-                    if not url or not isinstance(excerpt,str):continue
+                    if not url or not isinstance(excerpt,str) or not 1<=len(excerpt)<=500:continue
                     if not any(p["url"]==url and excerpt in p["text"] for p in evidence):continue
                     for v,_ in supported(domain,f,excerpt):
                         if v==val:candidates.append((v,{"url":url,"excerpt":" ".join(excerpt.split()),"provider":"nimble"}))
