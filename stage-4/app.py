@@ -524,6 +524,9 @@ async def start_build(domain, dossier_id):
                 if generation != state.get("generation",0) or not d or d["dossier_id"]!=dossier_id: return
                 current_order=state["build_seq"]
                 d["spent_units"]+=spent
+                if budget_cap is not None:
+                    batch=state.get("batches",{}).get(batch_id)
+                    if batch:batch["spent_units"]=budget_cap.get("used",0)
                 if succeeded:
                     old=copy.deepcopy(d.get("fields",{}))
                     if not old:

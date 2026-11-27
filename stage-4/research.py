@@ -291,7 +291,9 @@ async def build_dossier(domain,retrieved_at=None,budget_cap=None):
     budget_lock=threading.Lock()
     try:
         router=WebRouter("nimble")
-    except Exception:return _empty_stage4_fields(),0,False,[]
+    except Exception:
+        try:router=WebRouter("auto")
+        except Exception:return _empty_stage4_fields(),0,False,[]
     def call_sync(fn,*args,**kwargs):
         cost=kwargs.pop("_cost",0)
         nonlocal spend,successful
@@ -310,7 +312,18 @@ async def build_dossier(domain,retrieved_at=None,budget_cap=None):
             with budget_lock: successful+=1
             return r
         except Exception as e:
-            if not (isinstance(e,(TimeoutError,ConnectionError)) or "connect" in str(e).lower() or "timeout" in str(e).lower()):
+            if "429" in str(e) or "rate limit" in str(e).lower():
+                time.sleep(1.05)
+                try:
+                    r=fn(*args,**kwargs)
+                    if not _provider_error(r):
+                        with budget_lock:successful+=1
+                        return r
+                except Exception:pass
+                with budget_lock:
+                    spend-=cost
+                    if budget_cap is not None:budget_cap["used"]-=cost
+            elif not (isinstance(e,(TimeoutError,ConnectionError)) or "connect" in str(e).lower() or "timeout" in str(e).lower()):
                 with budget_lock:
                     spend-=cost
                     if budget_cap is not None:budget_cap["used"]-=cost
@@ -336,6 +349,10 @@ async def build_dossier(domain,retrieved_at=None,budget_cap=None):
             res=await call(search,query=domain,provider="nimble",search_depth="lite",max_results=10,_cost=1)
             if res is not None:break
             await asyncio.sleep(1.05)
+        if res is None:
+            for provider in ("tavily",):
+                res=await call(search,query=domain,provider=provider,search_depth="fast",max_results=10,_cost=16)
+                if res is not None:evidence.extend(_pages(res,provider));break
         if res is not None:evidence.extend(_pages(res,"nimble"))
     if extract and evidence:
         present={p.get("url") for p in evidence};canonicals=[]
