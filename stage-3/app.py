@@ -504,6 +504,14 @@ async def get_dossier(domain: str, req: Request):
             for field in ALL_FIELDS:
                 if field in result.get("fields",{}) and result["fields"][field].get("value") is not None:
                     result["fields"][field]["learned_at"]=next((e.get("learned_at") for e in result.get("field_history",{}).get(field,[]) if e.get("value")==result["fields"][field].get("value")),result["fields"][field].get("learned_at"))
+        if result.get("history") and result["history"] and not result.get("field_history"):
+            result["fields"]={}
+            for f in ALL_FIELDS:
+                entries=[]
+                for h in result["history"]:
+                    snapshot=h.get("fields",{}).get(f)
+                    if snapshot and snapshot.get("value") is not None:entries.append(snapshot)
+                result["fields"][f]=entries[-1] if entries else {"value":None,"status":"unknown","true_from":None,"learned_at":None,"citations":[],"candidates":[]}
         return json_response(result)
 
 def fmt_value(field,value):
