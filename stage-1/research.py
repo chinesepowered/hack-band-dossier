@@ -121,8 +121,8 @@ async def build_dossier(domain):
         if res is not None: evidence.extend(_pages(res,"nimble"))
     # One Nimble research request provides candidate claims; it is retained only when cited support agrees.
     if research and spend+25<=80:
-        fields_schema={f:{"type":"string" if f not in ("founded_year","funding_total") else "integer"} for f in FIELDS}
-        query=f"Research {domain} and return the six requested facts using each property name: legal_name, hq_city, ceo, founded_year, headcount_range, funding_total."
+        fields_schema={"founded_year":{"type":"integer"},"ceo":{"type":"string"},"legal_name":{"type":"string"},"hq_city":{"type":"string"},"headcount_range":{"type":"string"},"funding_total":{"type":"integer"}}
+        query=f"Research {domain}. Identify legal_name, hq_city, ceo, founded_year, headcount_range, funding_total. Return values for fields with evidence and null otherwise."
         res=await call(research,query=query,provider="nimble",output_schema={"type":"object","properties":fields_schema},timeout=300,_cost=25)
         if res is not None: claims.extend(_claims(res)); evidence.extend(_pages(res,"nimble"))
     # Gather supporting evidence using a company-name query in addition to the required domain query.
