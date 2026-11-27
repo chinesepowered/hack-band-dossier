@@ -57,6 +57,13 @@ def empty_fields(): return {f:{"value":None,"status":"unknown","citations":[]} f
 
 def fresh_id(prefix): return prefix+"_"+uuid.uuid4().hex[:20]
 
+def service_lifespan_start():
+    import traceback
+    threading.excepthook=lambda args: traceback.print_exception(args.exc_type,args.exc_value,args.exc_traceback)
+
+@app.on_event("startup")
+async def startup(): service_lifespan_start()
+
 def seed_user(u):
     email=u["email"].strip().lower(); uid=u.get("id") or fresh_id("u")
     state["users"][uid]={"id":uid,"email":email,"password_hash":pw_hash(u["password"]),"display_name":u["display_name"]}
