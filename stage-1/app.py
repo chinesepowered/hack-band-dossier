@@ -146,11 +146,10 @@ async def start_build(domain, dossier_id):
         d["state"]="building"; started=now()
         generation=state.get("generation",0)
         active_builds.add((domain,dossier_id))
-    async def run_async():
+    def run_sync():
         try:
-            logging.info("build coroutine started for %s",domain)
-            await asyncio.sleep(0)
-            fields, spent, succeeded=await build_dossier(domain)
+            logging.info("build worker started for %s",domain)
+            fields, spent, succeeded=asyncio.run(build_dossier(domain))
             with lock:
                 d=state["dossiers"].get(domain)
                 if generation != state.get("generation",0) or not d or d["dossier_id"]!=dossier_id: return
@@ -167,9 +166,7 @@ async def start_build(domain, dossier_id):
                     d["build_error"]=repr(exc)
         finally:
             with lock: active_builds.discard((domain,dossier_id))
-    # Build calls run on the ASGI loop; WebRouter's sync clients are isolated via
-    # the executor in research.py.
-    asyncio.create_task(run_async())
+    build_pool.submit(run_sync)
 
 def idem_key(req): return req.headers.get("idempotency-key")
 
