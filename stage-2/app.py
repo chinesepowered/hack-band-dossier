@@ -110,6 +110,9 @@ async def home(req:Request,q:str=""):
     body=f'''<h1>Company dossiers</h1><p class="muted">Evidence-backed profiles from public sources. Each field links to the excerpt that supports it.</p><section class="card"><h2>Research a company</h2><form id="research-form"><div class="row"><div><label for="research-domain">Company domain</label><input id="research-domain" data-testid="research-domain" required placeholder="example.com"></div><button id="research-submit" data-testid="research-submit">Research domain</button></div></form><p id="research-error" class="error" data-testid="research-error" hidden></p><p id="research-uncertain" class="error" data-testid="research-uncertain" hidden>Outcome unknown. Retry with the same request.</p></section><section class="card" style="margin-top:1rem"><div class="row"><div><h2>Dossiers</h2></div><div><label for="dossier-search">Search dossiers</label><input id="dossier-search" data-testid="dossier-search" value="{esc(q)}" placeholder="Domain or legal name" oninput="location.replace('/?q='+encodeURIComponent(this.value))"></div></div><ul class="clean" data-testid="dossier-list">{items if items else '<li class="empty" data-testid="empty-dossiers">No dossiers match your search.</li>'}</ul></section><script>let key=sessionStorage.getItem('research-key')||crypto.randomUUID();sessionStorage.setItem('research-key',key);document.getElementById('research-form').addEventListener('submit',async e=>{{e.preventDefault();let b=document.getElementById('research-submit'),d=document.getElementById('research-domain').value;b.disabled=true;sessionStorage.setItem('research-body',JSON.stringify({{domain:d}}));try{{let r=await fetch('/dossiers',{{method:'POST',headers:{{'Content-Type':'application/json','Idempotency-Key':key}},body:sessionStorage.getItem('research-body')}});let o=await r.json();if(r.status===202||r.status===200){{sessionStorage.removeItem('research-key');location.href='/dossiers/'+encodeURIComponent(o.domain)}}else{{let x=document.querySelector('[data-testid=research-error]');x.textContent=o.error?.message||'Research refused';x.hidden=false}}}}catch(_){{document.querySelector('[data-testid=research-uncertain]').hidden=false}}finally{{b.disabled=false}}}});</script>'''
     return layout("Dossiers",body,uid)
 
+@app.get("/favicon.ico")
+async def favicon():return Response(status_code=204)
+
 @app.post("/_test/reset")
 async def reset(req: Request):
     try:
@@ -422,6 +425,7 @@ async def import_state(req: Request):
         required=("users","emails","tokens","dossiers","idem","clock")
         if any(k not in s for k in required) or not all(isinstance(s[k],dict) for k in ("users","emails","tokens","dossiers")) or not isinstance(s["idem"],list):raise ValueError()
         imported=copy.deepcopy(s)
+        from research import ranked_candidates
         if not isinstance(imported["clock"],(str,type(None))):raise ValueError()
         idem={}
         for it in imported["idem"]:
@@ -433,7 +437,7 @@ async def import_state(req: Request):
                 d["fields"][field].setdefault("candidates",[])
                 if d["fields"][field].get("status") not in ("known","unknown","contested"):raise ValueError()
                 if not d["fields"][field]["candidates"] and d.get("researched_at") and d["state"] in ("ready","failed"):
-                    d["fields"][field]["candidates"]=imported_candidates(domain,field,d)
+                    d["fields"][field]["candidates"]=ranked_candidates(domain,field,d.get("served_pages",[]),d.get("researched_at"))
                     select_imported(d["fields"][field])
         for uid,u in imported["users"].items():
             if not isinstance(u,dict) or u.get("id")!=uid or not isinstance(u.get("password_hash"),str):raise ValueError()

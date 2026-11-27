@@ -129,7 +129,9 @@ def supported(domain, field, text):
                     # short identifier elsewhere in the sentence for the asserted name.
                     if after and after not in " ,.!?":continue
                     post.append(val);break
-            if post and len(set(post))==1:result.append((post[0],normalized))
+            if post:
+                post.sort(key=lambda v:normalized.lower().find(v.lower(),min((h.end() for h in phrase_hits),default=0)))
+                result.append((post[-1],normalized))
         elif field=="legal_name" and vals:
             phrase_hits=[m for p in PHRASES[field] for m in re.finditer(re.escape(p),normalized,re.I)]
             # Prefer an explicit legal-form name following the field phrase. Ignore
@@ -289,8 +291,8 @@ async def build_dossier(domain,retrieved_at=None):
                     url=rc.get("url"); excerpt=rc.get("excerpt")
                     if not url or not isinstance(excerpt,str) or not 1<=len(excerpt)<=500:continue
                     if not any(p["url"]==url and excerpt in p["text"] for p in evidence):continue
-                    for v,_ in supported(domain,f,excerpt):
-                        if v==val:candidates.append((v,{"url":url,"excerpt":" ".join(excerpt.split()),"provider":"nimble"}))
+                    # Cited URLs are gathered above; their page-derived candidates
+                    # already enter through ranked_candidates. Never promote claims.
         if candidates:
             chosen=candidates[0]["value"]
             cites=[]
