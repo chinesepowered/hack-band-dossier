@@ -59,7 +59,8 @@ def values_for(field,s,domain):
         out=[]
         for m in re.finditer(r"(?<![A-Za-z0-9,.])(?:\d{1,3}(?:,\d{3})+|\d+)(?![A-Za-z0-9,.])",s):
             n=int(m.group().replace(",",""))
-            for lo,hi,label in RANGES:
+            ranges=RANGES+[(10001,10**30,"10001+")]
+            for lo,hi,label in ranges:
                 if lo<=n<=hi:out.append(label);break
         return out
     if field=="funding_total":return _amounts(s)
@@ -197,7 +198,11 @@ def ranked_candidates(domain,field,pages,retrieved_at):
         for value,excerpt in supported(domain,field,meta["text"]):
             candidates.append({"value":int(value) if field in ("founded_year","funding_total") else value.strip(),"url":page["url"],"excerpt":excerpt,"provider":page.get("provider","nimble"),"kind":page.get("kind") or meta["kind"],"published_at":page.get("published_at") or meta["published_at"],"retrieved_at":retrieved_at,"selected":False})
     def valkey(v):return (0,v) if isinstance(v,int) else (1,str(v).strip())
-    candidates.sort(key=lambda c:(AUTHORITY.get(c.get("kind") or "aggregator",2),-datetime.fromisoformat(c["published_at"]).timestamp() if c.get("published_at") else float("inf"),c["url"],PROVIDER_ORDER.get(c["provider"],99),valkey(c["value"])))
+    from datetime import timezone
+    def recency(c):
+        if not c.get("published_at"):return (1,0)
+        t=datetime.fromisoformat(c["published_at"]);return (0,t.astimezone(timezone.utc).toordinal()*86400000000+t.hour*3600000000+t.minute*60000000+t.second*1000000+t.microsecond)
+    candidates.sort(key=lambda c:(AUTHORITY.get(c.get("kind") or "aggregator",2),-recency(c)[1] if recency(c)[0]==0 else float("inf"),c["url"],PROVIDER_ORDER.get(c["provider"],99),valkey(c["value"])))
     if candidates:candidates[0]["selected"]=True
     return candidates
 
