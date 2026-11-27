@@ -382,7 +382,7 @@ async def create_batch(req:Request):
             d=state["dossiers"].get(domain)
             if not d:
                 fields=empty_fields()
-        for f in FIELDS:fields[f].update({"candidates":[],"true_from":None,"learned_at":None,"origins":[],"corroborated":False,"corroborated_since":None})
+                for f in FIELDS:fields[f].update({"candidates":[],"true_from":None,"learned_at":None,"origins":[],"corroborated":False,"corroborated_since":None})
                 fields["executives"]={"value":None,"status":"unknown","true_from":None,"learned_at":None,"citations":[],"candidates":[]}
                 fields["investors"]={"value":None,"status":"unknown","true_from":None,"learned_at":None,"citations":[],"candidates":[],"origins":[],"corroborated":False,"corroborated_since":None}
                 d={"dossier_id":fresh_id("d"),"domain":domain,"state":"building","researched_at":None,"spent_units":0,"fields":fields,"builds":[],"field_history":{f:[] for f in ALL_FIELDS},"history":[]}
