@@ -64,6 +64,13 @@ def service_lifespan_start():
 @app.on_event("startup")
 async def startup(): service_lifespan_start()
 
+def run_background_test(domain):
+    try:
+        result=asyncio.run(build_dossier(domain))
+        return result
+    except Exception as e:
+        return e
+
 def seed_user(u):
     email=u["email"].strip().lower(); uid=u.get("id") or fresh_id("u")
     state["users"][uid]={"id":uid,"email":email,"password_hash":pw_hash(u["password"]),"display_name":u["display_name"]}
