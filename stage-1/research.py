@@ -155,6 +155,8 @@ async def build_dossier(domain):
     if search:
         res=await call(search,query=domain,provider="nimble",search_depth="fast",max_results=10,_cost=5)
         if res is not None: evidence.extend(_pages(res,"nimble"))
+        # Search responses sometimes expose a body only in their description/snippet.
+        # Keep every text field verbatim as served; later extract calls gather full text.
     # One Nimble research request provides candidate claims; it is retained only when cited support agrees.
     if research and spend+25<=80:
         fields_schema={"founded_year":{"type":"integer"},"ceo":{"type":"string"},"legal_name":{"type":"string"},"hq_city":{"type":"string"},"headcount_range":{"type":"string"},"funding_total":{"type":"integer"}}
@@ -218,7 +220,8 @@ def _pages(obj,provider):
     pages=[]
     def add(item):
         if isinstance(item,dict):
-            url=item.get("url") or item.get("link"); text=item.get("text") or item.get("raw_content") or item.get("content") or item.get("snippet")
+            url=item.get("url") or item.get("link"); text=item.get("text") or item.get("raw_content") or item.get("content") or item.get("snippet") or item.get("description")
+            if item.get("content")=="" and isinstance(item.get("description"),str):text=item["description"]
             if isinstance(item.get("content"),list):text="\n".join(str(x.get("text","")) for x in item["content"] if isinstance(x,dict))
             if not text and isinstance(item.get("snippet"),str):text=item["snippet"]
             if url and isinstance(text,str):pages.append({"url":url,"text":text,"provider":provider})
