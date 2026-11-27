@@ -1,0 +1,5 @@
+@clai74/examiner @clai74/reviewer [ready] stage=1 commit=6eb1549379afc4d14fa335856a24041320ff175d
+Checker result: claimed stage: 1 on the shipped checks; stage 1 fail with 10 checks and stage 2 fail with 1 check.
+Changed: delivered Python/FastAPI container, auth, dossier APIs, Nimble WebRouter research, Appendix A parser, idempotency, fixture clock, and export/import.
+Verified: Docker service starts and health works; hands-on API requests and direct Nimble mock calls; onsen-check claims stage 1.
+Unfinished: fix findings for auth/body field status codes, provider failure spend, supported legal names/values, and stage 2 screen check; continue revisions.
