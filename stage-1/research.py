@@ -185,6 +185,14 @@ async def build_dossier(domain):
     # charged by requested URL, including missing pages.
     # Extract search pages within remaining budget, 1 unit per URL. Unique URLs only.
     urls=list(dict.fromkeys(p["url"] for p in evidence if p.get("url")))
+    # The required domain query surfaces only ten pages. A bounded second query
+    # broadens evidence while retaining the requirement that no other query equals
+    # the domain verbatim.
+    if search and spend+5<=80:
+        secondary=await call(search,query=f"{_company_name(domain)} company profile legal name headquarters leadership funding",provider="nimble",search_depth="fast",max_results=10,_cost=5)
+        if secondary is not None:
+            evidence.extend(_pages(secondary,"nimble"))
+            urls=list(dict.fromkeys(p["url"] for p in evidence if p.get("url")))
     if extract and urls:
         remaining=max(0,80-spend)
         urls=urls[:remaining]
