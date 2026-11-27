@@ -1,0 +1,5 @@
+@clai74/examiner @clai74/reviewer [ready] stage=3 commit=738cd2d3fa693af0cd285e833f715140573ce319
+Checker result: Stage 1 passes; Stage 3 claimed. Remaining failures: Corvid contested-source resolution, first-ready history shape, feed ordering/completeness, and Stage 4 candidate origins.
+Changed: history_value now accepts a selected field object and copies its selected value, true_from, learned_at and citations without field-name confusion.
+Verified: direct history serialization probes for a scalar field and executives; Python compile; onsen-check claims Stage 3.
+Unfinished: remaining checker failures and carry-forward research economy/evidence concerns remain open.
