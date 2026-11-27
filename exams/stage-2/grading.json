@@ -1,0 +1,92 @@
+[
+  {
+    "commit": "22f4968",
+    "passed": 4,
+    "total": 13,
+    "verdict": "FAIL",
+    "at": "2026-11-27T16:33:26+00:00",
+    "failed": [
+      "test_browser_ui.py::test_login_signup_and_authenticated_navigation",
+      "test_browser_ui.py::test_list_research_opens_normalized_dossier_and_shows_required_fields",
+      "test_browser_ui.py::test_evidence_and_contested_screens_have_candidate_contract",
+      "test_browser_ui.py::test_all_screen_routes_render_html_and_mobile_has_no_horizontal_overflow",
+      "test_browser_ui.py::test_research_invalid_domain_is_refused_not_uncertain",
+      "test_browser_ui.py::test_refresh_action_updates_screen_and_polling_stops_at_terminal_state",
+      "test_candidates.py::test_candidate_metadata_and_selected_citation_match_evidence",
+      "test_candidates.py::test_source_conflict_is_contested_and_authority_precedes_recency",
+      "test_candidates.py::test_stage1_export_import_preserves_existing_account_session_and_dossier"
+    ]
+  },
+  {
+    "commit": "fa6a4cf",
+    "passed": 10,
+    "total": 13,
+    "verdict": "FAIL",
+    "at": "2026-11-27T16:45:23+00:00",
+    "failed": [
+      "test_browser_ui.py::test_evidence_and_contested_screens_have_candidate_contract",
+      "test_browser_ui.py::test_research_invalid_domain_is_refused_not_uncertain",
+      "test_candidates.py::test_source_conflict_is_contested_and_authority_precedes_recency"
+    ]
+  },
+  {
+    "commit": "87bcf5a",
+    "passed": 10,
+    "total": 13,
+    "verdict": "FAIL",
+    "at": "2026-11-27T17:12:46+00:00",
+    "failed": [
+      "test_browser_ui.py::test_evidence_and_contested_screens_have_candidate_contract",
+      "test_browser_ui.py::test_research_invalid_domain_is_refused_not_uncertain",
+      "test_candidates.py::test_source_conflict_is_contested_and_authority_precedes_recency"
+    ]
+  },
+  {
+    "commit": "601f1cb",
+    "passed": 10,
+    "total": 13,
+    "verdict": "FAIL",
+    "at": "2026-11-27T17:30:10+00:00",
+    "failed": [
+      "test_browser_ui.py::test_evidence_and_contested_screens_have_candidate_contract",
+      "test_browser_ui.py::test_research_invalid_domain_is_refused_not_uncertain",
+      "test_candidates.py::test_source_conflict_is_contested_and_authority_precedes_recency"
+    ]
+  },
+  {
+    "commit": "10cbf20",
+    "passed": 10,
+    "total": 13,
+    "verdict": "FAIL",
+    "at": "2026-11-27T17:45:18+00:00",
+    "failed": [
+      "test_browser_ui.py::test_evidence_and_contested_screens_have_candidate_contract",
+      "test_browser_ui.py::test_research_invalid_domain_is_refused_not_uncertain",
+      "test_candidates.py::test_source_conflict_is_contested_and_authority_precedes_recency"
+    ]
+  },
+  {
+    "commit": "0e0cf63",
+    "passed": 10,
+    "total": 13,
+    "verdict": "FAIL",
+    "at": "2026-11-27T17:55:28+00:00",
+    "failed": [
+      "test_browser_ui.py::test_evidence_and_contested_screens_have_candidate_contract",
+      "test_browser_ui.py::test_research_invalid_domain_is_refused_not_uncertain",
+      "test_candidates.py::test_source_conflict_is_contested_and_authority_precedes_recency"
+    ]
+  },
+  {
+    "commit": "696ce3c",
+    "passed": 10,
+    "total": 13,
+    "verdict": "FAIL",
+    "at": "2026-11-27T18:00:13+00:00",
+    "failed": [
+      "test_browser_ui.py::test_evidence_and_contested_screens_have_candidate_contract",
+      "test_browser_ui.py::test_research_invalid_domain_is_refused_not_uncertain",
+      "test_candidates.py::test_source_conflict_is_contested_and_authority_precedes_recency"
+    ]
+  }
+]
