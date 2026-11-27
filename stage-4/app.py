@@ -237,7 +237,11 @@ def add_corroboration(field_obj,standing=None,since=None):
     matching=[c for c in cands if c.get("value")==value]
     origins=sorted({c.get("origin") or c.get("registrant") or "" for c in matching if c.get("origin") or c.get("registrant")})
     field_obj["origins"]=origins;field_obj["corroborated"]=len(origins)>=2;field_obj["corroborated_since"]=since if len(origins)>=2 else None
-    for c in cands:c.setdefault("origin",c.get("registrant") or "")
+    for c in cands:
+        c.setdefault("origin",c.get("registrant") or "")
+    if field_obj.get("value") is not None and not field_obj["origins"]:
+        field_obj["origins"]=sorted({c.get("origin") for c in cands if c.get("selected") and c.get("origin")})
+        field_obj["corroborated"]=len(field_obj["origins"])>=2
     return field_obj
 
 def history_value(field_obj):
