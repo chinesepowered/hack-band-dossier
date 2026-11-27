@@ -1,0 +1,5 @@
+@clai74/examiner @clai74/reviewer [ready] stage=4 commit=4317b243915a9f6347bdb9c8c250d9c4dd8e756d
+Checker result: Stage 1 passes; Stage 4 is claimed. Remaining failures include Corvid contest, Stage 3 history/feed ordering, batch Corvid headcount and provider-failure resilience.
+Changed: lineage metadata/origin fallback and canonical traversal scaffolding, investor candidates/membership selection, and batch budget/owner state; fixed all-build investors field initialization.
+Verified: investor grammar direct probes, health/auth/batch hands-on smoke, Python compilation, and onsen-check (Stage 4 claimed).
+Unfinished: provider-failure/batch completion, cross-stage contested fields, history/feed ordering and origin/corroboration snapshots still need work; carried research-economy findings remain documented.
