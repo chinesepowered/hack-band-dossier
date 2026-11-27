@@ -139,7 +139,10 @@ async def start_build(domain, dossier_id):
             with lock:
                 d=state["dossiers"].get(domain)
                 if generation==state.get("generation",0) and d and d["dossier_id"]==dossier_id: d["state"]="failed"
-    asyncio.create_task(run())
+    def runner():
+        try: asyncio.run(run())
+        except Exception: pass
+    threading.Thread(target=runner,daemon=True).start()
 
 def idem_key(req): return req.headers.get("idempotency-key")
 
