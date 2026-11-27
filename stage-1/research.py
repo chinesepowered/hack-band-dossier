@@ -118,19 +118,22 @@ async def build_dossier(domain):
     research=getattr(router,"research",None)
     extract=getattr(router,"extract",None)
     if search:
-        res=await call(search,query=domain,provider="nimble",search_depth="lite",max_results=10,_cost=1)
+        res=await call(search,query=domain,provider="nimble",search_depth="fast",max_results=10,_cost=5)
         if res is not None: evidence.extend(_pages(res,"nimble"))
     # One Nimble research request provides candidate claims; it is retained only when cited support agrees.
     if research and spend+25<=80:
         fields_schema={f:{"type":["string","integer","null"]} for f in FIELDS}
         query=f"Research {domain}: determine the company's legal_name, hq_city, ceo, founded_year, headcount_range, and funding_total."
         res=await call(research,query=query,provider="nimble",output_schema={"type":"object","properties":fields_schema},timeout=300,_cost=25)
-        if res is not None: claims.extend(_claims(res))
+        if res is not None: claims.extend(_claims(res)); evidence.extend(_pages(res,"nimble"))
     # Gather supporting evidence using a company-name query in addition to the required domain query.
     if search and spend+5<=80:
         name=_company_name(domain)
         res=await call(search,query=f"{name} company headquarters CEO founded employees funding legal name",provider="nimble",search_depth="fast",max_results=10,_cost=5)
         if res is not None:evidence.extend(_pages(res,"nimble"))
+    # The search responses may omit content; extract only results whose search response
+    # carries a URL and whose body is not already present. The extraction surcharge is
+    # charged by requested URL, including missing pages.
     # Extract search pages within remaining budget, 1 unit per URL. Unique URLs only.
     urls=list(dict.fromkeys(p["url"] for p in evidence if p.get("url")))
     if extract and urls:
@@ -175,8 +178,9 @@ def _pages(obj,provider):
         if isinstance(item,dict):
             url=item.get("url") or item.get("link"); text=item.get("text") or item.get("raw_content") or item.get("content") or item.get("snippet")
             if isinstance(item.get("content"),list):text="\n".join(str(x.get("text","")) for x in item["content"] if isinstance(x,dict))
+            if not text and isinstance(item.get("snippet"),str):text=item["snippet"]
             if url and isinstance(text,str):pages.append({"url":url,"text":text,"provider":provider})
-            for key in ("results","data","pages","items"): 
+            for key in ("results","data","pages","items","citations","sources"): 
                 if isinstance(item.get(key),list):
                     for x in item[key]:add(x)
         elif isinstance(item,list):
@@ -191,6 +195,9 @@ def _claims(obj):
     out=[]
     def rec(x):
         if isinstance(x,dict):
+            if isinstance(x.get("answer"),dict):
+                for f in FIELDS:
+                    if x["answer"].get(f) is not None:out.append({"field":f,"value":x["answer"][f]})
             for f in FIELDS:
                 if f in x and x[f] is not None:out.append({"field":f,"value":x[f]})
             for v in x.values():rec(v)
