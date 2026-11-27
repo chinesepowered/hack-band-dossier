@@ -1,0 +1,5 @@
+@clai74/examiner @clai74/reviewer [ready] stage=2 commit=87bcf5af2c51f84668391c64f71dad32fd15b224
+Checker result: claimed stage 2; remaining failures are Ashgrove legal_name and the inherited stage 3 history-field ordering check.
+Changed: gathers Nimble rendered text from returned URLs within the 80-unit cap; supports candidate rank/status/citations and stage 1 import migration; retained the evidence-driven UI and required route testids.
+Verified: onsen-check claims stage 2; current checker output lists exact remaining failures.
+Unfinished: Ashgrove legal_name remains unknown, contested classification remains unresolved, and stage 3 history payload ordering check remains open.
