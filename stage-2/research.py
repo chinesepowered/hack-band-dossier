@@ -252,9 +252,10 @@ async def build_dossier(domain,retrieved_at=None):
             if res is not None:break
             await asyncio.sleep(1.05)
         if res is not None:evidence.extend(_pages(res,"nimble"))
-    # One all-fields research run is retained as an evidence source. Its cited page
-    # URLs are extracted below, even when its structured values do not validate.
-    if research and spend+25<=80:
+    # Research is used only when low-cost search evidence lacks critical fields;
+    # when invoked its schema always names all six stage-1 fields.
+    have_supported={f for f in FIELDS if any(supported(domain,f,p.get("text","")) for p in evidence)}
+    if research and len(have_supported)<len(FIELDS) and spend+25<=80:
         fields_schema={"legal_name":{"type":"string"},"hq_city":{"type":"string"},"ceo":{"type":"string"},"founded_year":{"type":"integer"},"headcount_range":{"type":"string"},"funding_total":{"type":"integer"}}
         query=f"Research {domain}. Identify legal_name, hq_city, ceo, founded_year, headcount_range and funding_total. Provide cited claims for supported values."
         res=await call(research,query=query,provider="nimble",output_schema={"type":"object","properties":fields_schema},timeout=300,_cost=25)
@@ -268,8 +269,12 @@ async def build_dossier(domain,retrieved_at=None):
             if extract and cite_urls:
                 extracted=await call(extract,urls=cite_urls,provider="nimble",_cost=len(cite_urls))
                 if extracted is not None:evidence.extend(_pages(extracted,"nimble"))
-    # Search result snippets are partial. Resolve every returned URL through Nimble
-    # extract, then run a targeted research request with the remaining budget.
+    # Company-naming query expands beyond results of the mandatory exact-domain query.
+    if search and spend+5<=80:
+        extra=await call(search,query=f"{_company_name(domain)} registered name headquarters CEO employees funding",provider="nimble",search_depth="fast",max_results=10,_cost=5)
+        if extra is not None:evidence.extend(_pages(extra,"nimble"))
+    # Resolve returned URLs to full text; browser rendering returns the required
+    # user-visible page text before any controls are activated.
     urls=list(dict.fromkeys(p["url"] for p in evidence if p.get("url")))
     if extract and urls:
         remaining=max(0,80-spend)
