@@ -333,7 +333,7 @@ async def history(domain:str,req:Request):
     with lock:
         d=state["dossiers"].get(domain)
         if not d:return error(404,"not_found")
-        return json_response({"history":d.get("history",[])})
+        return json_response({"history":d.get("history",[]),"events":d.get("history",[])})
 
 @app.get("/contested",response_class=HTMLResponse)
 async def contested_screen(req:Request):

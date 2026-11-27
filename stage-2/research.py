@@ -99,20 +99,11 @@ def values_for(field,s,domain):
             pattern=r"(?:,\s|\s)"+re.escape(suffix)+r"(?![A-Za-z0-9])"
             sm=re.match(pattern,remaining,re.I)
             if sm:suffix_match=sm;break
-        if suffix_match:out.append((base+suffix_match.group()).strip())
+        if suffix_match:
+            candidate=(base+suffix_match.group()).strip()
+            if candidate.lower().endswith(" inc") and re.search(r"\bInc\.",s,re.I):candidate+="."
+            if candidate not in out:out.append(candidate)
         elif not any(v.startswith(base) for v in out):out.append(base.strip())
-    for p in PHRASES["legal_name"]:
-        for phrase in re.finditer(re.escape(p),s,re.I):
-            rest=s[phrase.end():].lstrip()
-            pattern=re.escape(company)+r"(?:\s+(?:[A-Z][a-z]+|[A-Z]{2,}))*"
-            match=re.match(pattern,rest)
-            if not match:continue
-            candidate=match.group()
-            tail=rest[match.end():]
-            for suffix in sorted(LEGAL,key=len,reverse=True):
-                sm=re.match(r"(?:,\s|\s)"+re.escape(suffix)+r"(?![A-Za-z0-9])",tail,re.I)
-                if sm:
-                    out.append(candidate+sm.group());break
     return out
 
 def supported(domain, field, text):
@@ -150,11 +141,14 @@ def supported(domain, field, text):
                 if any((idx:=normalized.lower().find(val.lower(),h.end()))>=0 and idx-h.end()<100 for h in phrase_hits):selected.append(val)
             if selected and len(set(selected))==1:result.append((selected[0],normalized))
         elif field=="founded_year" and vals:
+            chosen=[]
             for hit in [m for p in PHRASES[field] for m in re.finditer(re.escape(p),normalized,re.I)]:
-                following=[m for m in re.finditer(r"(?<![A-Za-z0-9])(?:18|19|20)\d{2}(?![A-Za-z0-9])",normalized[hit.end():])]
-                if following:
-                    v=int(following[0].group())
-                    if v in vals:result.append((str(v),normalized))
+                after=normalized[hit.end():]
+                match=re.search(r"(?<![A-Za-z0-9])(?:18|19|20)\d{2}(?![A-Za-z0-9])",after)
+                if match:
+                    y=int(match.group())
+                    if y in vals:chosen.append(str(y))
+            if chosen:result.append((chosen[0],normalized))
     return result
 
 def _field_empty():return {f:{"value":None,"status":"unknown","citations":[]} for f in FIELDS}
