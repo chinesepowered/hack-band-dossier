@@ -113,6 +113,17 @@ def supported(domain, field, text):
         vals=values_for(field,normalized,domain)
         if vals and len(set(map(str,vals)))==1:
             result.append((str(vals[0]),normalized))
+        elif field in ("headcount_range","funding_total") and vals:
+            ph=[m for p in PHRASES[field] for m in re.finditer(re.escape(p),normalized,re.I)]
+            if ph:
+                start=max(ph,key=lambda m:m.start()).start()
+                after=[]
+                for p in ph:
+                    if p.start()>=start:
+                        after.extend((m.start(),v) for v in vals for m in re.finditer(r"(?<![A-Za-z0-9,.])"+re.escape(str(v))+r"(?![A-Za-z0-9,.])",normalized[p.end():]))
+                if after:
+                    nearest=sorted(after,key=lambda z:z[0])[0][1]
+                    result.append((str(nearest),normalized))
         elif field=="legal_name" and vals:
             phrase_hits=[m for p in PHRASES[field] for m in re.finditer(re.escape(p),normalized,re.I)]
             post=[]
@@ -236,10 +247,10 @@ async def build_dossier(domain,retrieved_at=None):
     extract=getattr(router,"extract",None)
     res=None
     if search:
-        # Exact-domain lite query is mandatory. A fast search with that exact query
-        # gathers complete page texts from Nimble's served result bodies.
+        # Exact-domain query is mandatory. Keep the search economical and obtain
+        # full text through extract for each returned URL.
         for _ in range(4):
-            res=await call(search,query=domain,provider="nimble",search_depth="deep",max_results=10,_cost=15)
+            res=await call(search,query=domain,provider="nimble",search_depth="lite",max_results=10,_cost=1)
             if res is not None:break
             await asyncio.sleep(1.05)
         if res is not None:evidence.extend(_pages(res,"nimble"))
@@ -266,9 +277,9 @@ async def build_dossier(domain,retrieved_at=None):
     urls=list(dict.fromkeys(p["url"] for p in evidence if p.get("url")))
     if extract and urls:
         remaining=max(0,80-spend)
-        urls=list(dict.fromkeys(urls))[:min(remaining,40)]
+        urls=list(dict.fromkeys(urls))[:min(remaining//3,10)]
         if urls:
-            res=await call(extract,urls=urls,provider="nimble",_cost=len(urls))
+            res=await call(extract,urls=urls,provider="nimble",provider_options={"render":True},_cost=3*len(urls))
             if res is not None:evidence.extend(_pages(res,"nimble"))
     # Gather source pages for all distinct claims, even when the claims will later
     # fail the independent support parser.
@@ -298,15 +309,8 @@ async def build_dossier(domain,retrieved_at=None):
                 candidates=ranked_candidates(domain,f,evidence,retrieved_at)
         # Read every page cited by research even if the claim itself is unsupported;
         # only the page's own prose can yield a candidate.
-        for c in claims:
-            if c.get("field")==f:
-                val=str(c.get("value"))
-                for rc in c.get("citations",[]):
-                    url=rc.get("url"); excerpt=rc.get("excerpt")
-                    if not url or not isinstance(excerpt,str) or not 1<=len(excerpt)<=500:continue
-                    if not any(p["url"]==url and excerpt in p["text"] for p in evidence):continue
-                    # Cited URLs are gathered above; their page-derived candidates
-                    # already enter through ranked_candidates. Never promote claims.
+        # Research claims are metadata pointers only; the cited pages have been
+        # gathered into `evidence` and candidates come exclusively from page prose.
         if candidates:
             chosen=candidates[0]["value"]
             cites=[]
