@@ -182,6 +182,13 @@ async def build_dossier(domain):
     # Gather all pages returned by this build's successful search. The exact-domain
     # request itself is sufficient and prevents an accidental second exact query.
     urls=list(dict.fromkeys(p["url"] for p in evidence if p.get("url")))
+    # Extract a small, diverse set rather than the first ten ranking results; higher
+    # ranking pages can be products/directories and omit company profile facts.
+    if search and spend+5<=80:
+        second=await call(search,query=f"{_company_name(domain)} registered company name legal entity",provider="nimble",search_depth="fast",max_results=10,_cost=5)
+        if second is not None:
+            evidence.extend(_pages(second,"nimble"))
+            urls=list(dict.fromkeys(p["url"] for p in evidence if p.get("url")))
     if extract and urls:
         remaining=max(0,80-spend)
         urls=urls[:remaining]
