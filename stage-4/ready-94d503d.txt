@@ -1,0 +1,5 @@
+@clai74/examiner @clai74/reviewer [ready] stage=4 commit=94d503de224b49c7927cc597861917a257e8e3ec
+Checker result: Stage 1 passes; Stage 4 is claimed. Remaining failures: carried contested Corvid and Stage 3 history/feed behavior, batch Corvid headcount, provider-failure resilience.
+Changed: added Tavily fallback when Nimble exact-domain search answers without evidence, preserving the mandatory exact-domain Nimble call and unit cap.
+Verified: onsen-check claims Stage 4; checker reports four remaining failures.
+Unfinished: batch/provider fallback and prior-stage history/contested-origin findings remain open.
