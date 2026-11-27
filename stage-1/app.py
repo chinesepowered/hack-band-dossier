@@ -141,13 +141,10 @@ async def start_build(domain, dossier_id):
         if not d or d["state"]=="building": return
         d["state"]="building"; started=now()
         generation=state.get("generation",0)
-    def run_sync():
+    async def run_async():
         try:
             logging.info("run_sync started for %s",domain)
-            result=run_background_test(domain)
-            logging.info("run_sync result %r",type(result))
-            if isinstance(result,Exception):raise result
-            fields, spent, succeeded=result
+            fields, spent, succeeded=await build_dossier(domain)
             with lock:
                 d=state["dossiers"].get(domain)
                 if generation != state.get("generation",0) or not d or d["dossier_id"]!=dossier_id: return
@@ -162,11 +159,8 @@ async def start_build(domain, dossier_id):
                 if generation==state.get("generation",0) and d and d["dossier_id"]==dossier_id:
                     d["state"]="failed"
                     d["build_error"]=repr(exc)
-    # Start outside the active event loop: both provider SDKs and run tracking use
-    # synchronous APIs, isolated from request processing in this worker thread.
-    th=threading.Thread(target=run_sync,daemon=True)
-    th.start()
-    logging.info("started build thread alive=%s",th.is_alive())
+    # Schedule the asynchronous build directly in the active ASGI loop.
+    asyncio.create_task(run_async())
 
 def idem_key(req): return req.headers.get("idempotency-key")
 
