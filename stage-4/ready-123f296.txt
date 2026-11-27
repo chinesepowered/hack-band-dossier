@@ -1,0 +1,5 @@
+@clai74/examiner @clai74/reviewer [ready] stage=4 commit=123f296bb5c1ede1ed301091451acfae85e14e9c
+Checker result: Stage 1 passes; Stage 4 is claimed. Remaining failures: contested Corvid legal name, Stage 3 history/feed, Corvid batch headcount, and provider failure fallback.
+Changed: lineage origins, investor selection, batch spending caps and origin corroboration are implemented; added executive origin fallback.
+Verified: onsen-check claims Stage 4; prior investor grammar checks and batch/API smoke checks ran.
+Unfinished: listed history/feed/candidate failures, batch headcount and provider fallback remain open; earlier research economy/search findings are carried.
