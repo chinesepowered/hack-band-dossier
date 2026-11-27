@@ -1,0 +1,44 @@
+[
+  {
+    "commit": "6eb1549",
+    "passed": 21,
+    "total": 24,
+    "verdict": "FAIL",
+    "at": "2026-11-27T15:46:33+00:00",
+    "failed": [
+      "test_export_concurrency.py::test_export_import_preserves_login_tokens_dossiers_and_replays",
+      "test_export_concurrency.py::test_import_export_envelope_and_repeated_replacement",
+      "test_runtime_api.py::test_wrong_json_type_is_malformed_request"
+    ]
+  },
+  {
+    "commit": "e54dfef",
+    "passed": 23,
+    "total": 24,
+    "verdict": "PASS",
+    "at": "2026-11-27T16:02:44+00:00",
+    "failed": [
+      "test_export_concurrency.py::test_import_export_envelope_and_repeated_replacement"
+    ]
+  },
+  {
+    "commit": "26f9614",
+    "passed": 23,
+    "total": 24,
+    "verdict": "PASS",
+    "at": "2026-11-27T16:13:26+00:00",
+    "failed": [
+      "test_export_concurrency.py::test_import_export_envelope_and_repeated_replacement"
+    ]
+  },
+  {
+    "commit": "5f89e3e",
+    "passed": 23,
+    "total": 24,
+    "verdict": "PASS",
+    "at": "2026-11-27T16:23:10+00:00",
+    "failed": [
+      "test_export_concurrency.py::test_import_export_envelope_and_repeated_replacement"
+    ]
+  }
+]
