@@ -233,9 +233,10 @@ async def build_dossier(domain):
     extract=getattr(router,"extract",None)
     res=None
     if search:
-        # Exact-domain search at lite depth maximizes reachable evidence under budget.
+        # Exact-domain fast search returns full served text for the corpus while
+        # staying within the research budget and avoiding redundant search calls.
         for _ in range(4):
-            res=await call(search,query=domain,provider="nimble",search_depth="lite",max_results=10,_cost=1)
+            res=await call(search,query=domain,provider="nimble",search_depth="fast",max_results=10,_cost=5)
             if res is not None:break
             await asyncio.sleep(1.05)
         if res is not None:evidence.extend(_pages(res,"nimble"))
@@ -259,15 +260,6 @@ async def build_dossier(domain):
     # Search result snippets are partial. Resolve every returned URL through Nimble
     # extract, then run a targeted research request with the remaining budget.
     urls=list(dict.fromkeys(p["url"] for p in evidence if p.get("url")))
-    if research and spend+25<=80 and any("registered" in p.get("text","").lower() or "legal name" in p.get("text","").lower() for p in evidence):
-        fields_schema={f:{"type":"integer" if f in ("founded_year","funding_total") else "string"} for f in FIELDS}
-        query=f"Research {domain}. Identify each requested field: legal_name, hq_city, ceo, founded_year, headcount_range, funding_total. Return only supported values with citations."
-        res=await call(research,query=query,provider="nimble",output_schema={"type":"object","properties":fields_schema},timeout=300,_cost=25)
-        if res is not None:
-            claims.extend(_claims(res));evidence.extend(_pages(res,"nimble"))
-            try: citations=res.model_dump().get("citations",[])
-            except Exception:citations=[]
-            urls.extend(c.get("url") for c in citations if isinstance(c,dict) and c.get("url"))
     if extract and urls:
         remaining=max(0,80-spend)
         urls=list(dict.fromkeys(urls))[:min(remaining,40)]
