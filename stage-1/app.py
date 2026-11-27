@@ -28,7 +28,7 @@ def error(status, code, message="Request could not be completed"):
 def pw_hash(p): return hashlib.scrypt(p.encode(), salt=b"dossier-v1", n=2**14, r=8, p=1).hex()
 
 def norm_domain(value):
-    if not isinstance(value, str): raise ValueError()
+    if not isinstance(value, str): raise TypeError()
     d=value.strip().lower()
     if d.endswith("."): d=d[:-1]
     if d.startswith("www."): d=d[4:]
@@ -206,6 +206,7 @@ async def create_dossier(req: Request):
     if "domain" in o and not isinstance(o["domain"],str): return error(400,"malformed_request")
     if not isinstance(o.get("domain"),str): return error(422,"validation_failed")
     try: domain=norm_domain(o["domain"])
+    except TypeError:return error(400,"malformed_request")
     except Exception:return error(422,"validation_failed")
     with lock:
         d=state["dossiers"].get(domain)
@@ -227,6 +228,7 @@ async def create_dossier(req: Request):
 async def get_dossier(domain: str, req: Request):
     if not auth(req): return error(401,"unauthenticated")
     try: domain=norm_domain(domain)
+    except TypeError:return error(400,"malformed_request")
     except Exception:return error(422,"validation_failed")
     with lock:
         d=state["dossiers"].get(domain)
@@ -246,6 +248,7 @@ async def refresh(domain: str, req: Request):
         if status=="reuse":return error(409,"idempotency_key_reuse")
         if status=="replay":return json_response(sig)
     try: normalized=norm_domain(domain)
+    except TypeError:return error(400,"malformed_request")
     except Exception:return error(422,"validation_failed")
     with lock:
         d=state["dossiers"].get(normalized)
@@ -297,7 +300,7 @@ async def import_state(req: Request):
         if obj.get("track")!="dossier" or obj.get("format_version")!=1 or not isinstance(obj.get("state"),dict):raise ValueError()
         s=obj["state"]
         required=("users","emails","tokens","dossiers","idem","clock")
-        if any(k not in s for k in required) or not all(isinstance(s[k],dict) for k in required[:-1]):raise ValueError()
+        if any(k not in s for k in required) or not all(isinstance(s[k],dict) for k in ("users","emails","tokens","dossiers")) or not isinstance(s["idem"],list):raise ValueError()
         imported=copy.deepcopy(s)
         if not isinstance(imported["clock"],(str,type(None))):raise ValueError()
         idem={}
@@ -306,6 +309,9 @@ async def import_state(req: Request):
         imported["idem"]=idem
         for domain,d in imported["dossiers"].items():
             if norm_domain(domain)!=domain or d["domain"]!=domain or not isinstance(d["fields"],dict) or set(d["fields"])!=set(FIELDS):raise ValueError()
+        for uid,u in imported["users"].items():
+            if not isinstance(u,dict) or u.get("id")!=uid or not isinstance(u.get("password_hash"),str):raise ValueError()
+        if any(not isinstance(t,str) or not isinstance(uid,str) for t,uid in imported["tokens"].items()):raise ValueError()
     except Exception:return error(422,"validation_failed")
     with lock:
         imported["generation"]=state.get("generation",0)+1
