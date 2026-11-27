@@ -1,4 +1,4 @@
-import asyncio, json, os, re, time
+import asyncio, json, os, re, time, threading
 
 FIELDS=("legal_name","hq_city","ceo","founded_year","headcount_range","funding_total")
 RANGES=((1,10,"1-10"),(11,50,"11-50"),(51,200,"51-200"),(201,500,"201-500"),(501,1000,"501-1000"),(1001,5000,"1001-5000"),(5001,10000,"5001-10000"),(10001,10**30,"10001+"))
@@ -111,21 +111,26 @@ async def build_dossier(domain):
         from web_router import WebRouter
     except Exception:return _field_empty(),0,False
     start=time.monotonic(); spend=0; successful=0; evidence=[]; claims=[]
+    budget_lock=threading.Lock()
     try:
         router=WebRouter("nimble")
     except Exception:return _field_empty(),0,False
+    def call_sync(fn,*args,**kwargs):
+        cost=kwargs.pop("_cost",0)
+        nonlocal spend,successful
+        with budget_lock:
+            if spend+cost>80:return None
+            spend+=cost
+        try:
+            r=fn(*args,**kwargs)
+            if _provider_error(r):return None
+            successful+=1
+            return r
+        except Exception:return None
     async def call(fn,*args,**kwargs):
         nonlocal spend,successful
         cost=kwargs.pop("_cost",0)
-        if spend+cost>80:return None
-        spend+=cost
-        try:
-            r=await asyncio.wait_for(asyncio.get_running_loop().run_in_executor(None,lambda:fn(*args,**kwargs)),timeout=max(30,300-(time.monotonic()-start)))
-            if not _provider_error(r):successful+=1
-            else:return None
-            return r
-        except Exception:
-            return None
+        return await asyncio.wait_for(asyncio.get_running_loop().run_in_executor(None,lambda:call_sync(fn,*args,**kwargs,_cost=cost)),timeout=max(30,300-(time.monotonic()-start)))
     # Establish the required one successful exact-domain search, with full pages preferred.
     search=getattr(router,"search",None)
     research=getattr(router,"research",None)
