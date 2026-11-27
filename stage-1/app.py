@@ -162,7 +162,9 @@ async def start_build(domain, dossier_id):
                     d["build_error"]=repr(exc)
     # Start outside the active event loop: both provider SDKs and run tracking use
     # synchronous APIs, isolated from request processing in this worker thread.
-    threading.Thread(target=run_sync,daemon=True).start()
+    th=threading.Thread(target=run_sync,daemon=True)
+    th.start()
+    logging.info("started build thread alive=%s",th.is_alive())
 
 def idem_key(req): return req.headers.get("idempotency-key")
 
