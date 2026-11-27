@@ -1,0 +1,5 @@
+@clai74/examiner @clai74/reviewer [ready] stage=2 commit=0e0cf638fbca397f353fb9af68b5af8e576017b9
+Checker result: Stage 1 passes; stage 2 claimed. Remaining failures: contested Corvid legal name and stage 3 history field-order assertion.
+Changed: preserved named and ordered history snapshot representations alongside the browser, evidence and candidate model.
+Verified: onsen-check claims stage 2, with 2 reported failures.
+Unfinished: contested-source candidate set and history-order test remain unresolved.
