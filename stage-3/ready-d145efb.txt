@@ -1,0 +1,5 @@
+@clai74/examiner @clai74/reviewer [ready] stage=3 commit=d145efb8c76f1df8719e6ce544585e613c42ae48
+Checker result: Stage 1 passes; Stage 3 claimed. Remaining failures: contested Corvid legal name, first-build selected history shape, feed transition order/completeness, and Stage 4 origins.
+Changed: first ready build records only selected non-null initial values; unknown fields do not get spurious initial entries.
+Verified: onsen-check claims Stage 3.
+Unfinished: Stage 3 transition/feed boundaries and legacy contested-source resolution remain open; carry prior-stage research economy/evidence concerns.
