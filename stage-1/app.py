@@ -127,7 +127,8 @@ async def start_build(domain, dossier_id):
         generation=state.get("generation",0)
     def run_sync():
         try:
-            fields, spent, succeeded=asyncio.run(build_dossier(domain))
+            result=asyncio.run(build_dossier(domain))
+            fields, spent, succeeded=result
             with lock:
                 d=state["dossiers"].get(domain)
                 if generation != state.get("generation",0) or not d or d["dossier_id"]!=dossier_id: return
@@ -135,10 +136,12 @@ async def start_build(domain, dossier_id):
                 if succeeded:
                     d.update({"fields":fields,"state":"ready","researched_at":started})
                 else: d["state"]="failed"
-        except Exception:
+        except Exception as exc:
             with lock:
                 d=state["dossiers"].get(domain)
-                if generation==state.get("generation",0) and d and d["dossier_id"]==dossier_id: d["state"]="failed"
+                if generation==state.get("generation",0) and d and d["dossier_id"]==dossier_id:
+                    d["state"]="failed"
+                    d["build_error"]=repr(exc)
     # Start outside the active event loop: both provider SDKs and run tracking use
     # synchronous APIs, isolated from request processing in this worker thread.
     threading.Thread(target=run_sync,daemon=True).start()
