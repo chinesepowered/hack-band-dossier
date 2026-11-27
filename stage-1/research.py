@@ -166,8 +166,8 @@ async def build_dossier(domain):
         # Keep every text field verbatim as served; later extract calls gather full text.
     # One Nimble research request provides candidate claims; it is retained only when cited support agrees.
     if research and spend+25<=80:
-        fields_schema={"founded_year":{"type":"integer"},"ceo":{"type":"string"},"legal_name":{"type":"string"},"hq_city":{"type":"string"},"headcount_range":{"type":"string"},"funding_total":{"type":"integer"}}
-        query=f"Research {domain}. Identify legal_name, hq_city, ceo, founded_year, headcount_range, funding_total. Return values for fields with evidence and null otherwise."
+        fields_schema={"legal_name":{"type":"string"}}
+        query=f"Research {domain}. Identify the company's legal_name and cite a source excerpt that states it."
         res=await call(research,query=query,provider="nimble",output_schema={"type":"object","properties":fields_schema},timeout=300,_cost=25)
         if res is not None:
             claims.extend(_claims(res))
@@ -179,20 +179,9 @@ async def build_dossier(domain):
             if extract and cite_urls:
                 extracted=await call(extract,urls=cite_urls,provider="nimble",_cost=len(cite_urls))
                 if extracted is not None:evidence.extend(_pages(extracted,"nimble"))
-    # Gather supporting evidence using a company-name query in addition to the required domain query.
-    # The search responses may omit content; extract only results whose search response
-    # carries a URL and whose body is not already present. The extraction surcharge is
-    # charged by requested URL, including missing pages.
-    # Extract search pages within remaining budget, 1 unit per URL. Unique URLs only.
+    # Gather all pages returned by this build's successful search. The exact-domain
+    # request itself is sufficient and prevents an accidental second exact query.
     urls=list(dict.fromkeys(p["url"] for p in evidence if p.get("url")))
-    # The required domain query surfaces only ten pages. A bounded second query
-    # broadens evidence while retaining the requirement that no other query equals
-    # the domain verbatim.
-    if search and spend+5<=80:
-        secondary=await call(search,query=f"{_company_name(domain)} company profile legal name headquarters leadership funding",provider="nimble",search_depth="fast",max_results=10,_cost=5)
-        if secondary is not None:
-            evidence.extend(_pages(secondary,"nimble"))
-            urls=list(dict.fromkeys(p["url"] for p in evidence if p.get("url")))
     if extract and urls:
         remaining=max(0,80-spend)
         urls=urls[:remaining]
