@@ -124,12 +124,10 @@ async def build_dossier(domain):
         fields_schema={"founded_year":{"type":"integer"},"ceo":{"type":"string"},"legal_name":{"type":"string"},"hq_city":{"type":"string"},"headcount_range":{"type":"string"},"funding_total":{"type":"integer"}}
         query=f"Research {domain}. Identify legal_name, hq_city, ceo, founded_year, headcount_range, funding_total. Return values for fields with evidence and null otherwise."
         res=await call(research,query=query,provider="nimble",output_schema={"type":"object","properties":fields_schema},timeout=300,_cost=25)
-        if res is not None: claims.extend(_claims(res)); evidence.extend(_pages(res,"nimble"))
+        if res is not None:
+            claims.extend(_claims(res))
+            evidence.extend(_pages(res,"nimble"))
     # Gather supporting evidence using a company-name query in addition to the required domain query.
-    if search and spend+5<=80:
-        name=_company_name(domain)
-        res=await call(search,query=f"{name} company headquarters CEO founded employees funding legal name",provider="nimble",search_depth="fast",max_results=10,_cost=5)
-        if res is not None:evidence.extend(_pages(res,"nimble"))
     # The search responses may omit content; extract only results whose search response
     # carries a URL and whose body is not already present. The extraction surcharge is
     # charged by requested URL, including missing pages.
@@ -151,7 +149,12 @@ async def build_dossier(domain):
         for c in claims:
             if c.get("field")==f:
                 val=str(c.get("value"))
-                candidates.extend((v,cit) for v,cit in candidates if v==val)
+                for rc in c.get("citations",[]):
+                    url=rc.get("url"); excerpt=rc.get("excerpt")
+                    if not url or not isinstance(excerpt,str):continue
+                    if not any(p["url"]==url and excerpt in p["text"] for p in evidence):continue
+                    for v,_ in supported(domain,f,excerpt):
+                        if v==val:candidates.append((v,{"url":url,"excerpt":" ".join(excerpt.split()),"provider":"nimble"}))
         if candidates:
             value=candidates[0][0]; cites=[]
             for v,cit in candidates:
@@ -186,6 +189,8 @@ def _pages(obj,provider):
             for key in ("results","data","pages","items","citations","sources"): 
                 if isinstance(item.get(key),list):
                     for x in item[key]:add(x)
+            for key in ("structured","answer","content"):
+                if isinstance(item.get(key),dict):add(item[key])
         elif isinstance(item,list):
             for x in item:add(x)
     if hasattr(obj,"model_dump"):obj=obj.model_dump()
@@ -198,11 +203,21 @@ def _claims(obj):
     out=[]
     def rec(x):
         if isinstance(x,dict):
+            if isinstance(x.get("citations"),list):
+                for citation in x["citations"]:
+                    if isinstance(citation,dict):
+                        excerpt=citation.get("snippet")
+                        if not excerpt and isinstance(citation.get("extra"),dict):
+                            ex=citation["extra"].get("excerpts")
+                            if isinstance(ex,list) and ex:excerpt=ex[0]
+                        citation["excerpt"]=excerpt
             if isinstance(x.get("answer"),dict):
                 for f in FIELDS:
-                    if x["answer"].get(f) is not None:out.append({"field":f,"value":x["answer"][f]})
+                    if x["answer"].get(f) is not None:
+                        cites=[c for c in x.get("citations",[]) if c.get("field") in (f,"$."+f)]
+                        out.append({"field":f,"value":x["answer"][f],"citations":cites})
             for f in FIELDS:
-                if f in x and x[f] is not None:out.append({"field":f,"value":x[f]})
+                if f in x and x[f] is not None:out.append({"field":f,"value":x[f],"citations":x.get("citations",[])})
             for v in x.values():rec(v)
         elif isinstance(x,list):
             for v in x:rec(v)
