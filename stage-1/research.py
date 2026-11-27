@@ -104,12 +104,8 @@ def supported(domain, field, text):
     for sentence in _sentences(prose(text)):
         normalized=" ".join(sentence.split())
         vals=values_for(field,normalized,domain)
-        if vals and (len(set(map(str,vals)))==1 or field=="legal_name"):
-            if vals:
-                if field=="legal_name":
-                    phrase_positions=[m.start() for p in PHRASES[field] for m in re.finditer(re.escape(p),normalized,re.I)]
-                    later=[v for v in vals if any((idx:=normalized.lower().find(v.lower(),pos))>=pos and idx-pos<80 and (idx==0 or not normalized[idx-1].isalnum()) for pos in phrase_positions)]
-                    vals=later or vals
+        if vals:
+            if vals and len(set(map(str,vals)))==1:
                 result.append((str(vals[0]),normalized))
     return result
 
