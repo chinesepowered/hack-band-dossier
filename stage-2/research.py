@@ -1,4 +1,5 @@
 import asyncio, json, os, re, time, threading
+from urllib.parse import urlsplit
 
 FIELDS=("legal_name","hq_city","ceo","founded_year","headcount_range","funding_total")
 RANGES=((1,10,"1-10"),(11,50,"11-50"),(51,200,"51-200"),(201,500,"201-500"),(501,1000,"501-1000"),(1001,5000,"1001-5000"),(5001,10000,"5001-10000"),(10001,10**30,"10001+"))
@@ -149,6 +150,44 @@ def supported(domain, field, text):
 
 def _field_empty():return {f:{"value":None,"status":"unknown","citations":[]} for f in FIELDS}
 
+AUTHORITY={"own":0,"filing":0,"news":1,"aggregator":2}
+PROVIDER_ORDER={"nimble":0,"tavily":1,"kernel":2,"browserbase":3}
+
+def page_metadata(page,domain):
+    text=page.get("text","");headers={}
+    lines=text.splitlines();i=0
+    if lines and re.fullmatch(r"[A-Z][A-Za-z-]*:.*",lines[0]):
+        while i<len(lines) and re.fullmatch(r"[A-Z][A-Za-z-]*:.*",lines[i]):
+            k,v=lines[i].split(":",1);headers[k]=v.strip();i+=1
+        if i<len(lines) and not lines[i].strip():i+=1
+    url_host=urlsplit(page.get("url","" )).hostname or ""
+    try:url_host=norm_host(url_host)
+    except Exception:pass
+    kind=headers.get("Kind")
+    if kind not in AUTHORITY:kind="own" if url_host==domain else "aggregator"
+    published=None
+    if headers.get("Published"):
+        try:
+            d=datetime.fromisoformat(headers["Published"].replace("Z","+00:00"))
+            if d.tzinfo is not None:published=d.isoformat()
+        except Exception:pass
+    return {"kind":kind,"published_at":published,"text":"\n".join(lines[i:]) if headers else text}
+
+def norm_host(host):
+    x=host.strip().lower().removesuffix(".")
+    return x[4:] if x.startswith("www.") else x
+
+def ranked_candidates(domain,field,pages,retrieved_at):
+    candidates=[]
+    for page in pages:
+        meta=page_metadata(page,domain)
+        for value,excerpt in supported(domain,field,meta["text"]):
+            candidates.append({"value":int(value) if field in ("founded_year","funding_total") else value.strip(),"url":page["url"],"excerpt":excerpt,"provider":page.get("provider","nimble"),"kind":meta["kind"],"published_at":meta["published_at"],"retrieved_at":retrieved_at,"selected":False})
+    def valkey(v):return (0,v) if isinstance(v,int) else (1,str(v).strip())
+    candidates.sort(key=lambda c:(AUTHORITY.get(c.get("kind") or "aggregator",2),-datetime.fromisoformat(c["published_at"]).timestamp() if c.get("published_at") else float("inf"),c["url"],PROVIDER_ORDER.get(c["provider"],99),valkey(c["value"])))
+    if candidates:candidates[0]["selected"]=True
+    return candidates
+
 async def build_dossier(domain):
     """Research only through WebRouter; best-effort and strictly bounded to 80 units."""
     try:
@@ -236,11 +275,9 @@ async def build_dossier(domain):
             if res is not None:evidence.extend(_pages(res,"nimble"))
     fields=_field_empty()
     for f in FIELDS:
-        candidates=[]
-        for p in evidence:
-            for value,excerpt in supported(domain,f,p.get("text","")):
-                candidates.append((value,{"url":p["url"],"excerpt":excerpt,"provider":p["provider"]}))
-        # Claims are never accepted without a gathered page excerpt that independently supports the value.
+        candidates=ranked_candidates(domain,f,evidence,datetime.now(timezone.utc).isoformat())
+        # Read every page cited by research even if the claim itself is unsupported;
+        # only the page's own prose can yield a candidate.
         for c in claims:
             if c.get("field")==f:
                 val=str(c.get("value"))
@@ -251,16 +288,20 @@ async def build_dossier(domain):
                     for v,_ in supported(domain,f,excerpt):
                         if v==val:candidates.append((v,{"url":url,"excerpt":" ".join(excerpt.split()),"provider":"nimble"}))
         if candidates:
-            value=candidates[0][0]; cites=[]
-            for v,cit in candidates:
-                if v==value and cit not in cites:cites.append(cit)
-            parsed=int(value) if f in ("founded_year","funding_total") else value
-            fields[f]={"value":parsed,"status":"known","citations":cites}
+            chosen=candidates[0]["value"]
+            cites=[]
+            for c in candidates:
+                if c["value"]==chosen:cites.append({"url":c["url"],"excerpt":c["excerpt"],"provider":c["provider"]})
+            distinct={json.dumps(c["value"],ensure_ascii=False) for c in candidates}
+            fields[f]={"value":chosen,"status":"contested" if len(distinct)>1 else "known","citations":cites,"candidates":candidates}
+        else:fields[f]["candidates"]=[]
     try:
         logs=router.log_spend()
         if isinstance(logs,(int,float)):spend=max(spend,int(round(logs*1000)))
     except Exception:pass
-    return fields,spend,successful>0
+    for f in FIELDS:
+        fields[f]["candidates"]=fields[f].get("candidates",[])
+    return fields,spend,successful>0,evidence
 
 def _provider_error(obj):
     if hasattr(obj,"model_dump"):obj=obj.model_dump()

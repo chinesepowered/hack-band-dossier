@@ -1,4 +1,4 @@
-# Stage 1 requirements checklist
+# Stage 2 requirements checklist (Stage 1 contracts remain binding)
 
 | Requirement | Location | Verification |
 |---|---|---|
@@ -13,3 +13,12 @@
 | Atomic export/import preserving state and completed idempotency responses; build isolation | app.py | HTTP export/import tests and onsen-check |
 | Unknown JSON/query fields ignored; response JSON content type/timestamps; no 5xx | app.py | HTTP checks and onsen-check |
 | Live Nimble patience and ≤300s completion | research.py | Code inspection, live behavior where available |
+| Candidate per supported excerpt/page; research citation URLs gathered even for invalid claims | research.py | Parser cases, mock logs, checker |
+| Kind fallback and published-time RFC3339 metadata; browser-visible text | research.py | Metadata parser cases and checker |
+| Exact candidate ranking, status, selected citations and stage-1 import reconstruction | app.py, research.py | Deterministic unit scenarios and checker |
+| `/`, dossier, evidence, contested, signup and login screens with required testids | app.py | Route requests, browser shots and checker |
+| Login cookie/current-user/logout and auth-aware actions | app.py | Signup/login/navigation exercise |
+| Building poll, latest-read-wins, reload, refresh/research lost-response retry | app.py | Browser behavior tests and checker |
+| 375px and desktop usability, focus, contrast, no horizontal overflow | app.py embedded styles | onsen-shot/screenshots |
+| Stage-1 economics carry-forward: minimize redundant research while preserving supported accuracy | research.py | Provider call log and spent units |
+| Stage-2 handoff: all endpoints, route behavior, data-testid inventory, import contract and visual states from stage-2.md | app.py, research.py | onsen-check 2, direct route/accessibility/viewport tests |
