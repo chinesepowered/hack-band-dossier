@@ -490,10 +490,15 @@ async def get_dossier(domain: str, req: Request):
             if not ready:return error(404,"not_found")
             b=max(ready,key=lambda x:x["order"])
             spend=sum(x.get("spent_units",0) for x in d.get("builds",[]) if datetime.fromisoformat(x["time"])<=instant)
-            snap=copy.deepcopy(d);snap.update({"state":"ready","fields":b["fields"],"researched_at":b["time"],"spent_units":spend})
+            snap=copy.deepcopy(d);snap.update({"state":"ready","fields":copy.deepcopy(b["fields"]),"researched_at":b["time"],"spent_units":spend})
+            snap["fields"].setdefault("executives",{"value":None,"status":"unknown","true_from":None,"learned_at":None,"citations":[],"candidates":[]})
             return json_response(snap)
         if not d:return error(404,"not_found")
         result=copy.deepcopy(d)
+        result["fields"].setdefault("executives",{"value":None,"status":"unknown","true_from":None,"learned_at":None,"citations":[],"candidates":[]})
+        for f in FIELDS:
+            if f in result["fields"]:
+                result["fields"][f].setdefault("true_from",None);result["fields"][f].setdefault("learned_at",None)
         if result.get("history"):
             first=result["history"][0]
             for field in ALL_FIELDS:
@@ -637,6 +642,10 @@ async def dossier_history(domain:str,req:Request):
         d=state["dossiers"].get(domain)
         if not d:return error(404,"not_found")
         hist=copy.deepcopy(d.get("field_history",{f:[] for f in ALL_FIELDS}))
+        if not d.get("builds") and d.get("researched_at"):
+            for f in ALL_FIELDS:
+                x=d.get("fields",{}).get(f,{})
+                if x.get("value") is not None and not hist.get(f):hist[f]=[{"type":"initial","value":x["value"],"true_from":x.get("true_from"),"learned_at":x.get("learned_at") or d.get("researched_at"),"citations":x.get("citations",[])}]
     for f in ALL_FIELDS:hist.setdefault(f,[])
     return json_response({"domain":domain,"fields":hist})
 
