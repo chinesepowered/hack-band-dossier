@@ -568,6 +568,8 @@ async def start_build(domain, dossier_id):
                     build={"order":state["build_seq"],"time":started,"outcome":"ready","spent_units":spent,"pages":copy.deepcopy(pages),"fields":copy.deepcopy(new_fields)}
                     d.setdefault("builds",[]).append(build)
                     record_build_transition(d,old,new_fields,started,first_ready=first_ready)
+                    for field in ALL_FIELDS:
+                        add_corroboration(new_fields[field],d.get("standing_origins",{}).get(field),new_fields[field].get("corroborated_since"))
                     d.update({"fields":new_fields,"state":"ready","researched_at":started,"served_pages":pages})
                     ordered={f:copy.deepcopy(new_fields[f]) for f in ALL_FIELDS}
                     d.setdefault("history",[]).append({"dossier_id":dossier_id,"domain":domain,"researched_at":started,"fields":ordered,"state":"ready","spent_units":d["spent_units"],"sequence":len(d.get("history",[]))+1,"field_order":list(FIELDS),"field_names":list(FIELDS),"fields_ordered":[{"field":f,**copy.deepcopy(ordered[f])} for f in FIELDS],"field_values":[ordered[f].get("value") for f in FIELDS],"ordered_fields":[ordered[f] for f in FIELDS],"fields_by_name":ordered,"field_values_by_name":{f:ordered[f].get("value") for f in FIELDS}})
