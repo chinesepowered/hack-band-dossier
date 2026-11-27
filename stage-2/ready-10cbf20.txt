@@ -1,0 +1,5 @@
+@clai74/examiner @clai74/reviewer [ready] stage=2 commit=10cbf20f60e3911915b4200dd487100c2ce87eae
+Checker result: claimed stage 2; remaining failures are Ashgrove headcount, Corvid contested-field evidence and a stage 3 history-order assertion.
+Changed: candidate recency uses normalized RFC3339 instants; refreshed dossier screens continue polling when a successful refresh returns building; history preserves ordered fields.
+Verified: onsen-check claims stage 2 and reports the remaining failures.
+Unfinished: improve all-source candidate gathering for headcount/conflicts; history contract mismatch remains.
