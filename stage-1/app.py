@@ -160,8 +160,8 @@ async def start_build(domain, dossier_id):
                     d["state"]="failed"
                     d["build_error"]=repr(exc)
     # Schedule the asynchronous build directly in the active ASGI loop.
-    asyncio.create_task(run_async())
-    logging.info("created build task for %s",domain)
+    task=asyncio.create_task(run_async())
+    logging.info("created build task %r for %s",task,domain)
 
 def idem_key(req): return req.headers.get("idempotency-key")
 
