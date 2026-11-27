@@ -6,7 +6,7 @@ PHRASES={"legal_name":("legal name","registered name","registered as","registere
 NEG=("in talks to","plans to","planning to","wants to","expects to","hopes to","aims to","seeking","could","would","might","reportedly","rumoured","former","formerly","will become","not")
 LEGAL=("Inc.","Corp.","LLC","LLP","L.P.","Ltd","Limited","Pty Ltd","plc","PLC","GmbH","AG","KG","SE","AS","A/S","ASA","AB","Oy","Oyj","B.V.","N.V.","S.A.","S.A.S.","S.L.","S.r.l.","S.p.A.","s.r.o.","a.s.","K.K.")
 def _words_match(text, phrase):
-    return re.search(r"(?<![A-Za-z0-9])"+re.escape(phrase).replace(r"\ ",r"\s")+r"(?![A-Za-z0-9])",text,re.I) is not None
+    return re.search(r"(?<![A-Za-z0-9])"+re.sub(r"\\ ",r"\\s",re.escape(phrase))+r"(?![A-Za-z0-9])",text,re.I) is not None
 
 def _sentences(text):
     lines=text.splitlines() or [text]; out=[]
@@ -36,12 +36,12 @@ def prose(text):
 def _company_name(domain):return domain.split(".")[0].replace("-"," ")
 def _amounts(s):
     num=r"(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?"
-    forms=re.finditer(r"(?<![A-Za-z0-9])(?:US\$|USD\s*|\$)\s*"+num+r"(?:\s*(?:k|m|mn|bn)|\s+(?:thousand|million|billion))?(?![A-Za-z0-9])|(?<![A-Za-z0-9])"+num+r"(?:\s+(?:thousand|million|billion))?\s+(?:US\s+)?dollars(?![A-Za-z0-9])",s,re.I)
+    forms=re.finditer(r"(?<![A-Za-z0-9])(?:US\$|USD\s*|\$)\s*"+num+r"(?:\s*(?:mn|bn|k|m)|\s+(?:thousand|million|billion))?(?![A-Za-z0-9])|(?<![A-Za-z0-9])"+num+r"(?:\s+(?:thousand|million|billion))?\s+(?:US\s+)?dollars(?![A-Za-z0-9])",s,re.I)
     vals=[]
     for m in forms:
         x=m.group(); n=re.search(num,x).group().replace(",",""); val=float(n)
-        scale=re.search(r"\b(k|m|mn|bn|thousand|million|billion)\b",x,re.I)
-        if scale: val*= {"k":1000,"thousand":1000,"m":1e6,"mn":1e6,"million":1e6,"bn":1e9,"billion":1e9}[scale.group().lower()]
+        scale=re.search(r"(mn|bn|k|m|thousand|million|billion)\s*(?:dollars)?$",x,re.I)
+        if scale: val*= {"k":1000,"thousand":1000,"m":1e6,"mn":1e6,"million":1e6,"bn":1e9,"billion":1e9}[scale.group(1).lower()]
         if val.is_integer(): vals.append(int(val))
     return vals
 
@@ -50,7 +50,8 @@ def values_for(field,s,domain):
     if not (_words_match(s,domain) or _words_match(s,company)):return []
     if not any(_words_match(s,p) for p in PHRASES[field]) or any(_words_match(s,p) for p in NEG):return []
     if field=="founded_year":
-        return [int(m.group()) for m in re.finditer(r"(?<![A-Za-z0-9,.])(?:18|19|20)\d{2}(?![A-Za-z0-9,.])",s)]
+        amt=re.compile(r"(?<![A-Za-z0-9])(?:US\$|USD\s*|\$)\s*\d[\d,.]*(?:\s*(?:mn|bn|k|m)|\s+(?:thousand|million|billion))?(?![A-Za-z0-9])",re.I)
+        return [int(m.group()) for m in re.finditer(r"(?<![A-Za-z0-9])(?:18|19|20)\d{2}(?![A-Za-z0-9])",s) if not any(x.start()<=m.start()<x.end() for x in amt.finditer(s))]
     if field=="headcount_range":
         out=[]
         for m in re.finditer(r"(?<![A-Za-z0-9,.])(?:\d{1,3}(?:,\d{3})+|\d+)(?![A-Za-z0-9,.])",s):
@@ -114,14 +115,14 @@ async def build_dossier(domain):
     # Establish the required one successful exact-domain search, with full pages preferred.
     search=getattr(router,"search",None)
     if search:
-        res=await call(search,domain,provider="nimble",search_depth="deep",max_results=5,_cost=15)
+        res=await call(search,query=domain,provider="nimble",search_depth="deep",max_results=5,_cost=15)
         if res is not None: evidence.extend(_pages(res,"nimble"))
     # One Nimble research request provides candidate claims; it is retained only when cited support agrees.
     research=getattr(router,"research",None)
     if research and spend+25<=80:
         fields_schema={f:{"type":["string","integer","null"]} for f in FIELDS}
         query=f"Research {domain}: determine the company's legal_name, hq_city, ceo, founded_year, headcount_range, and funding_total."
-        res=await call(research,query,provider="nimble",output_schema={"type":"object","properties":fields_schema},_cost=25)
+        res=await call(research,query=query,provider="nimble",output_schema={"type":"object","properties":fields_schema},_cost=25)
         if res is not None: claims.extend(_claims(res))
     # Extract search pages within remaining budget, 1 unit per URL. Unique URLs only.
     extract=getattr(router,"extract",None); urls=list(dict.fromkeys(p["url"] for p in evidence if p.get("url")))
@@ -129,7 +130,7 @@ async def build_dossier(domain):
         remaining=max(0,80-spend)
         urls=urls[:remaining]
         if urls:
-            res=await call(extract,urls,provider="nimble",_cost=len(urls))
+            res=await call(extract,urls=urls,provider="nimble",_cost=len(urls))
             if res is not None: evidence.extend(_pages(res,"nimble"))
     fields=_field_empty()
     for f in FIELDS:
