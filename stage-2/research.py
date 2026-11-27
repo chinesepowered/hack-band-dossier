@@ -247,17 +247,14 @@ async def build_dossier(domain,retrieved_at=None):
     extract=getattr(router,"extract",None)
     res=None
     if search:
-        # Exact-domain query is mandatory. Ask for full served text for evidence.
         for _ in range(4):
-            res=await call(search,query=domain,provider="nimble",search_depth="deep",max_results=10,_cost=15)
+            res=await call(search,query=domain,provider="nimble",search_depth="lite",max_results=10,_cost=1)
             if res is not None:break
             await asyncio.sleep(1.05)
         if res is not None:evidence.extend(_pages(res,"nimble"))
-        # Search responses sometimes expose a body only in their description/snippet.
-        # Keep every text field verbatim as served; later extract calls gather full text.
     # One all-fields research run is retained as an evidence source. Its cited page
     # URLs are extracted below, even when its structured values do not validate.
-    if research and spend+25<=80 and len(evidence)<10:
+    if research and spend+25<=80:
         fields_schema={"legal_name":{"type":"string"},"hq_city":{"type":"string"},"ceo":{"type":"string"},"founded_year":{"type":"integer"},"headcount_range":{"type":"string"},"funding_total":{"type":"integer"}}
         query=f"Research {domain}. Identify legal_name, hq_city, ceo, founded_year, headcount_range and funding_total. Provide cited claims for supported values."
         res=await call(research,query=query,provider="nimble",output_schema={"type":"object","properties":fields_schema},timeout=300,_cost=25)

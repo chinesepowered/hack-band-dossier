@@ -202,7 +202,7 @@ async def start_build(domain, dossier_id):
                 d["spent_units"]+=spent
                 if succeeded:
                     d.update({"fields":fields,"state":"ready","researched_at":started,"served_pages":pages})
-                    d.setdefault("history",[]).append({"dossier_id":dossier_id,"domain":domain,"researched_at":started,"fields":copy.deepcopy(fields),"state":"ready","spent_units":d["spent_units"],"sequence":len(d.get("history",[]))+1})
+                    d.setdefault("history",[]).append({"dossier_id":dossier_id,"domain":domain,"researched_at":started,"fields":copy.deepcopy(fields),"state":"ready","spent_units":d["spent_units"],"sequence":len(d.get("history",[]))+1,"field_order":list(FIELDS)})
                 else: d["state"]="failed"
         except Exception as exc:
             logging.exception("background build failed")
