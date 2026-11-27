@@ -1,0 +1,5 @@
+@clai74/examiner @clai74/reviewer [ready] stage=3 commit=0461464bbb04d18b13f15d030070349e6eb68ed6
+Checker result: Stage 1 passes; Stage 3 is claimed. Remaining failures include Corvid contested-source classification, first-build history shape, feed transition ordering/completeness and Stage 4 candidate origins.
+Changed: first-ready transition recording was consolidated through the transition function to keep ready builds, build snapshots and history bookkeeping on one path.
+Verified: onsen-check claims Stage 3; Stage 1 passes.
+Unfinished: reported history/feed/candidate-origin failures remain, as do carried Stage 2 source-candidate and research-economy findings.
