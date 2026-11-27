@@ -237,7 +237,7 @@ def history_value(field_obj):
 def record_build_transition(d,old_fields,new_fields,build_time,first_ready=False):
     hist=d.setdefault("field_history",{f:[] for f in ALL_FIELDS})
     for field in ALL_FIELDS:
-        if field=="executives" and not old_fields.get(field,{}).get("value") and not new_fields.get(field,{}).get("value"):
+        if field in ("executives","investors") and not old_fields.get(field,{}).get("value") and not new_fields.get(field,{}).get("value"):
             continue
         before=old_fields.get(field,{"value":None,"true_from":None,"learned_at":None,"citations":[]})
         after=new_fields.get(field,{"value":None,"true_from":None,"learned_at":None,"citations":[]})
@@ -247,7 +247,12 @@ def record_build_transition(d,old_fields,new_fields,build_time,first_ready=False
         if before.get("value")==after.get("value"):continue
         initial=not hist[field]
         typ="initial" if initial else "change"
-        if field=="executives" and before.get("value") and after.get("value"):
+        if field=="investors" and before.get("value") is not None and after.get("value") is not None:
+            old=set(before["value"]);new=set(after["value"]);diff=old.symmetric_difference(new)
+            old_dates={c["value"]:c.get("true_from") for c in before.get("candidates",[])};new_dates={c["value"]:c.get("true_from") for c in after.get("candidates",[])}
+            correction=bool(diff) and all(name in old and name in new and old_dates.get(name) is not None and new_dates.get(name) is not None and new_dates[name]<=old_dates[name] for name in diff)
+            if not initial:typ="correction" if correction else "change"
+        elif field=="executives" and before.get("value") and after.get("value"):
             old={m["title"]:m["name"] for m in before["value"]};new={m["title"]:m["name"] for m in after["value"]}
             diffs=[t for t in ("cfo","coo","cto") if old.get(t)!=new.get(t)]
             correction=bool(diffs) and all(t in old and t in new and (of:=_executive_true(before,t)) is not None and (nf:=_executive_true(after,t)) is not None and nf<=of for t in diffs)
@@ -288,6 +293,15 @@ def record_build_transition(d,old_fields,new_fields,build_time,first_ready=False
         since=prior.get("corroborated_since") if same and prior.get("corroborated_since") else (build_time if is_corroborated else None)
         cur.update({"origins":sorted(origins),"corroborated":is_corroborated,"corroborated_since":since})
         d.setdefault("standing_origins",{})[field]={**prior,"origins":sorted(origins),"corroborated_since":since}
+    inv=new_fields.get("investors",{})
+    if inv.get("value") is not None:
+        standing=d.setdefault("standing_origins",{}).get("investors",{});by_name=copy.deepcopy(standing.get("origins_by_name",{}))
+        for name in inv["value"]:
+            by_name[name]=sorted(set(by_name.get(name,[]))|{c.get("origin") for c in inv.get("candidates",[]) if c.get("value")==name and c.get("origin")})
+        corroborated=bool(inv["value"]) and all(len(by_name.get(name,[]))>=2 for name in inv["value"])
+        since=standing.get("corroborated_since") or (build_time if corroborated else None)
+        inv.update({"origins":sorted({o for xs in by_name.values() for o in xs}),"corroborated":corroborated,"corroborated_since":since})
+        d.setdefault("standing_origins",{})["investors"]={"origins_by_name":by_name,"corroborated_since":since}
 
 def _executive_true(field_obj,title):
     for c in field_obj.get("candidates",[]):
@@ -353,7 +367,7 @@ async def create_batch(req:Request):
             d=state["dossiers"].get(domain)
             if not d:
                 fields=empty_fields()
-                for f in FIELDS:fields[f].update({"candidates":[],"true_from":None,"learned_at":None})
+                for f in FIELDS:fields[f].update({"candidates":[],"true_from":None,"learned_at":None,"origins":[],"corroborated":False,"corroborated_since":None})
                 fields["executives"]={"value":None,"status":"unknown","true_from":None,"learned_at":None,"citations":[],"candidates":[]}
                 fields["investors"]={"value":None,"status":"unknown","true_from":None,"learned_at":None,"citations":[],"candidates":[],"origins":[],"corroborated":False,"corroborated_since":None}
                 d={"dossier_id":fresh_id("d"),"domain":domain,"state":"building","researched_at":None,"spent_units":0,"fields":fields,"builds":[],"field_history":{f:[] for f in ALL_FIELDS},"history":[]}

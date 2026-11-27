@@ -350,9 +350,9 @@ async def build_dossier(domain,retrieved_at=None,budget_cap=None):
             if extract and cite_urls:
                 extracted=await call(extract,urls=cite_urls,provider="nimble",_cost=len(cite_urls))
                 if extracted is not None:evidence.extend(_pages(extracted,"nimble"))
-    # Use another company-naming query only when the exact-domain results are
-    # structurally weak, to avoid buying redundant evidence.
-    if search and spend+5<=80 and not any("registered" in p.get("text","").lower() or "headcount" in p.get("text","").lower() for p in evidence):
+    # A second company-naming search discovers pages omitted by the exact-domain
+    # top-ten ranking; never suppress it based on incidental text in earlier pages.
+    if search and spend+5<=80:
         extra=await call(search,query=f"{_company_name(domain)} company legal name headquarters CEO staff funding",provider="nimble",search_depth="fast",max_results=10,_cost=5)
         if extra is not None:evidence.extend(_pages(extra,"nimble"))
     # Resolve returned URLs to full text; browser rendering returns the required
