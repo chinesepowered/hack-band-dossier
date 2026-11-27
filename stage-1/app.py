@@ -125,9 +125,9 @@ async def start_build(domain, dossier_id):
         if not d or d["state"]=="building": return
         d["state"]="building"; started=now()
         generation=state.get("generation",0)
-    async def run():
+    def run_sync():
         try:
-            fields, spent, succeeded=await build_dossier(domain)
+            fields, spent, succeeded=asyncio.run(build_dossier(domain))
             with lock:
                 d=state["dossiers"].get(domain)
                 if generation != state.get("generation",0) or not d or d["dossier_id"]!=dossier_id: return
@@ -139,13 +139,9 @@ async def start_build(domain, dossier_id):
             with lock:
                 d=state["dossiers"].get(domain)
                 if generation==state.get("generation",0) and d and d["dossier_id"]==dossier_id: d["state"]="failed"
-    def runner():
-        try: asyncio.run(run())
-        except Exception as exc:
-            with lock:
-                d=state["dossiers"].get(domain)
-                if generation==state.get("generation",0) and d and d["dossier_id"]==dossier_id:d["state"]="failed"
-    threading.Thread(target=runner,daemon=True).start()
+    # Start outside the active event loop: both provider SDKs and run tracking use
+    # synchronous APIs, isolated from request processing in this worker thread.
+    threading.Thread(target=run_sync,daemon=True).start()
 
 def idem_key(req): return req.headers.get("idempotency-key")
 
