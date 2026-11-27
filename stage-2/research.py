@@ -299,7 +299,7 @@ async def build_dossier(domain,retrieved_at=None):
             for c in candidates:
                 if c["value"]==chosen:cites.append({"url":c["url"],"excerpt":c["excerpt"],"provider":c["provider"]})
             distinct={json.dumps(c["value"],ensure_ascii=False) for c in candidates}
-            fields[f]={"value":chosen,"status":"contested" if len(distinct)>1 else "known","citations":cites,"candidates":candidates}
+        fields[f]={"value":chosen,"status":"contested" if len(distinct)>1 else "known","citations":cites,"candidates":candidates}
         else:fields[f]["candidates"]=[]
     try:
         logs=router.log_spend()
