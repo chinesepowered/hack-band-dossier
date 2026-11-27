@@ -209,6 +209,13 @@ def supported(domain, field, text):
 
 def _field_empty():return {f:{"value":None,"status":"unknown","citations":[]} for f in FIELDS}
 
+def _empty_stage4_fields():
+    fields=_empty_stage4_fields()
+    for f in FIELDS:fields[f].update({"true_from":None,"learned_at":None,"candidates":[],"origins":[],"corroborated":False,"corroborated_since":None})
+    fields["executives"]={"value":None,"status":"unknown","true_from":None,"learned_at":None,"citations":[],"candidates":[],"origins":[],"corroborated":False,"corroborated_since":None}
+    fields["investors"]={"value":None,"status":"unknown","true_from":None,"learned_at":None,"citations":[],"candidates":[],"origins":[],"corroborated":False,"corroborated_since":None}
+    return fields
+
 AUTHORITY={"own":0,"filing":0,"news":1,"aggregator":2}
 PROVIDER_ORDER={"nimble":0,"tavily":1,"kernel":2,"browserbase":3}
 
@@ -259,7 +266,10 @@ def ranked_candidates(domain,field,pages,retrieved_at):
     candidates=[]
     for page in pages:
         meta=page_metadata(page,domain)
-        for value,excerpt in supported(domain,field,meta["text"]):
+        support_values=supported(domain,field,meta["text"])
+        if field=="investors":
+            support_values=supported(domain,field,meta["text"])
+        for value,excerpt in support_values:
             candidates.append({"value":int(value) if field in ("founded_year","funding_total") else value.strip(),"url":page["url"],"excerpt":excerpt,"provider":page.get("provider","nimble"),"kind":page.get("kind") or meta["kind"],"published_at":page.get("published_at") or meta["published_at"],"true_from":page.get("true_from") if page.get("true_from") is not None else meta["true_from"],"origin":page.get("origin") or meta["origin"],"learned_at":page.get("learned_at") or retrieved_at,"retrieved_at":retrieved_at,"selected":False})
     def valkey(v):return (0,v) if isinstance(v,int) else (1,str(v).strip())
     from datetime import timezone
@@ -279,7 +289,7 @@ async def build_dossier(domain,retrieved_at=None,budget_cap=None):
     budget_lock=threading.Lock()
     try:
         router=WebRouter("nimble")
-    except Exception:return _field_empty(),0,False
+    except Exception:return _empty_stage4_fields(),0,False,[]
     def call_sync(fn,*args,**kwargs):
         cost=kwargs.pop("_cost",0)
         nonlocal spend,successful
@@ -397,6 +407,7 @@ async def build_dossier(domain,retrieved_at=None,budget_cap=None):
     except Exception:pass
     for f in FIELDS:
         fields[f]["candidates"]=fields[f].get("candidates",[])
+    fields["investors"]=_select_field(ranked_candidates(domain,"investors",evidence,retrieved_at),"investors")
     return fields,spend,successful>0,evidence
 
 def _provider_error(obj):

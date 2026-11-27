@@ -217,6 +217,13 @@ def dated_page_candidates(domain,pages,retrieved_at):
             investors.append({"value":name,"url":p["url"],"excerpt":excerpt,"provider":p.get("provider","nimble"),"kind":meta["kind"],"published_at":meta["published_at"],"true_from":meta["true_from"],"origin":p.get("origin"),"learned_at":retrieved_at,"retrieved_at":retrieved_at,"selected":False})
     data["investors"]=_ranked(investors)
     data["investors"]=_select_field(data["investors"],"investors")
+    for f in ALL_FIELDS:
+        field=data.get(f,{})
+        candidates=field.get("candidates",[])
+        if f in FIELDS:
+            names=sorted({c.get("origin") for c in candidates if c.get("origin") and c.get("value")==field.get("value")})
+            field.update({"origins":names,"corroborated":len(names)>=2,"corroborated_since":retrieved_at if len(names)>=2 else None})
+        data[f]=field
     return data
 
 def add_corroboration(field_obj,standing=None,since=None):
@@ -528,6 +535,9 @@ async def start_build(domain, dossier_id):
                     for c in new_fields.get("executives",{}).get("candidates",[]):
                         prior=next((x for x in prior_candidates if x.get("title")==c.get("title") and x.get("value")==c.get("value") and x.get("url")==c.get("url") and x.get("provider")==c.get("provider")),None)
                         c["learned_at"]=prior.get("learned_at") if prior else started
+                    for c in new_fields.get("investors",{}).get("candidates",[]):
+                        prior=next((x for x in prior_candidates if x.get("value")==c.get("value") and x.get("url")==c.get("url") and x.get("provider")==c.get("provider")),None)
+                        c["learned_at"]=prior.get("learned_at") if prior else started
                     new_fields["executives"]=_select_field(new_fields.get("executives",{}).get("candidates",[]),"executives")
                     for f in FIELDS:
                         for c in new_fields[f].get("candidates",[]):
@@ -535,6 +545,10 @@ async def start_build(domain, dossier_id):
                             c["learned_at"]=prior.get("learned_at") if prior else started
                         selected=_select_field(new_fields[f].get("candidates",[]),f)
                         selected["candidates"]=new_fields[f].get("candidates",[])
+                        new_fields[f]=selected
+                    for f in ("executives","investors"):
+                        selected=_select_field(new_fields.get(f,{}).get("candidates",[]),f)
+                        selected["candidates"]=new_fields.get(f,{}).get("candidates",[])
                         new_fields[f]=selected
                     first_ready=not any(b.get("outcome")=="ready" for b in d.get("builds",[]))
                     state["build_seq"]+=1
