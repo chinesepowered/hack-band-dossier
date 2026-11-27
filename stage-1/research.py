@@ -1,0 +1,179 @@
+import asyncio, json, os, re, time
+
+FIELDS=("legal_name","hq_city","ceo","founded_year","headcount_range","funding_total")
+RANGES=((1,10,"1-10"),(11,50,"11-50"),(51,200,"51-200"),(201,500,"201-500"),(501,1000,"501-1000"),(1001,5000,"1001-5000"),(5001,10000,"5001-10000"),(10001,10**30,"10001+"))
+PHRASES={"legal_name":("legal name","registered name","registered as","registered company","legal entity","name of record"),"hq_city":("headquartered in","headquarters in","head office in","based in","registered office in","registered seat in"),"ceo":("chief executive officer","chief executive","CEO"),"founded_year":("founded","founding","established","incorporated"),"headcount_range":("employs","employees","staff","people","headcount","workforce"),"funding_total":("raised","funding","invested","investment")}
+NEG=("in talks to","plans to","planning to","wants to","expects to","hopes to","aims to","seeking","could","would","might","reportedly","rumoured","former","formerly","will become","not")
+LEGAL=("Inc.","Corp.","LLC","LLP","L.P.","Ltd","Limited","Pty Ltd","plc","PLC","GmbH","AG","KG","SE","AS","A/S","ASA","AB","Oy","Oyj","B.V.","N.V.","S.A.","S.A.S.","S.L.","S.r.l.","S.p.A.","s.r.o.","a.s.","K.K.")
+def _words_match(text, phrase):
+    return re.search(r"(?<![A-Za-z0-9])"+re.escape(phrase).replace(r"\ ",r"\s")+r"(?![A-Za-z0-9])",text,re.I) is not None
+
+def _sentences(text):
+    lines=text.splitlines() or [text]; out=[]
+    legal_pattern=r"(?:Inc|Corp|L\.P|B\.V|N\.V|S\.A|S\.A\.S|S\.L|S\.r\.l|S\.p\.A|s\.r\.o|a\.s|K\.K)\."
+    for line in lines:
+        line=line.strip()
+        if not line:continue
+        start=0
+        for m in re.finditer(r"[.!?](?:[\"”’)])*(?=\s|$)",line):
+            if m.group().startswith(".") and re.search(legal_pattern+r"$",line[max(0,m.start()-12):m.start()+1],re.I): continue
+            piece=line[start:m.end()].strip()
+            if piece:out.append(piece)
+            start=m.end()
+        if line[start:].strip():out.append(line[start:].strip())
+    return out
+
+def prose(text):
+    # Header exists only when the first line is a Name: value header.
+    lines=text.splitlines()
+    if not lines:return ""
+    if not re.fullmatch(r"[A-Z][A-Za-z-]*:.*",lines[0]):return text
+    i=0
+    while i<len(lines) and re.fullmatch(r"[A-Z][A-Za-z-]*:.*",lines[i]):i+=1
+    if i<len(lines) and not lines[i].strip():i+=1
+    return "\n".join(lines[i:])
+
+def _company_name(domain):return domain.split(".")[0].replace("-"," ")
+def _amounts(s):
+    num=r"(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?"
+    forms=re.finditer(r"(?<![A-Za-z0-9])(?:US\$|USD\s*|\$)\s*"+num+r"(?:\s*(?:k|m|mn|bn)|\s+(?:thousand|million|billion))?(?![A-Za-z0-9])|(?<![A-Za-z0-9])"+num+r"(?:\s+(?:thousand|million|billion))?\s+(?:US\s+)?dollars(?![A-Za-z0-9])",s,re.I)
+    vals=[]
+    for m in forms:
+        x=m.group(); n=re.search(num,x).group().replace(",",""); val=float(n)
+        scale=re.search(r"\b(k|m|mn|bn|thousand|million|billion)\b",x,re.I)
+        if scale: val*= {"k":1000,"thousand":1000,"m":1e6,"mn":1e6,"million":1e6,"bn":1e9,"billion":1e9}[scale.group().lower()]
+        if val.is_integer(): vals.append(int(val))
+    return vals
+
+def values_for(field,s,domain):
+    company=_company_name(domain)
+    if not (_words_match(s,domain) or _words_match(s,company)):return []
+    if not any(_words_match(s,p) for p in PHRASES[field]) or any(_words_match(s,p) for p in NEG):return []
+    if field=="founded_year":
+        return [int(m.group()) for m in re.finditer(r"(?<![A-Za-z0-9,.])(?:18|19|20)\d{2}(?![A-Za-z0-9,.])",s)]
+    if field=="headcount_range":
+        out=[]
+        for m in re.finditer(r"(?<![A-Za-z0-9,.])(?:\d{1,3}(?:,\d{3})+|\d+)(?![A-Za-z0-9,.])",s):
+            n=int(m.group().replace(",",""))
+            for lo,hi,label in RANGES:
+                if lo<=n<=hi:out.append(label);break
+        return out
+    if field=="funding_total":return _amounts(s)
+    if field=="hq_city":
+        out=[]
+        for p in PHRASES[field]:
+            m=re.search(r"(?<![A-Za-z0-9])"+re.escape(p)+r"\s+((?:[A-Z][a-z]+(?:[-'][A-Z][a-z]+)?)(?:[ -](?:[A-Z][a-z]+(?:[-'][A-Z][a-z]+)?))*)",s,re.I)
+            if m:out.append(m.group(1))
+        return out
+    if field=="ceo":
+        # Remove company-name and CEO phrases, then identify two/three capitalized tokens.
+        x=re.sub(re.escape(company)," ",s,flags=re.I)
+        for p in PHRASES[field]:x=re.sub(re.escape(p)," ",x,flags=re.I)
+        return [m.group() for m in re.finditer(r"(?<![A-Za-z0-9])(?:[A-Z][a-z]+(?:[-'][A-Z][a-z]+)?\s+){1,2}[A-Z][a-z]+(?:[-'][A-Z][a-z]+)?(?![A-Za-z0-9])",x)]
+    # Legal name text begins with the company identifier; shortest legal suffix match wins.
+    out=[]
+    for m in re.finditer(re.escape(company)+r"(?:\s+[A-Z][a-z]+|\s+[A-Z]{2,})*",s,re.I):
+        base=m.group()
+        rem=s[m.end():]
+        for suffix in LEGAL:
+            sm=re.match(r"(?:,\s|\s)"+re.escape(suffix)+r"(?![A-Za-z0-9])",rem)
+            if sm:out.append((base+sm.group()).strip());break
+        if not any(x.startswith(base) for x in out):out.append(base)
+    return out
+
+def supported(domain, field, text):
+    result=[]
+    for sentence in _sentences(prose(text)):
+        normalized=" ".join(sentence.split())
+        vals=values_for(field,normalized,domain)
+        if vals and len(set(map(str,vals)))==1: result.append((str(vals[0]),normalized))
+    return result
+
+def _field_empty():return {f:{"value":None,"status":"unknown","citations":[]} for f in FIELDS}
+
+async def build_dossier(domain):
+    """Research only through WebRouter; best-effort and strictly bounded to 80 units."""
+    try:
+        from web_router import WebRouter
+    except Exception:return _field_empty(),0,False
+    start=time.monotonic(); spend=0; successful=0; evidence=[]; claims=[]
+    try:
+        router=WebRouter()
+    except Exception:return _field_empty(),0,False
+    async def call(fn,*args,**kwargs):
+        nonlocal spend,successful
+        cost=kwargs.pop("_cost",0)
+        if spend+cost>80:return None
+        spend+=cost
+        try:
+            r=fn(*args,**kwargs)
+            if hasattr(r,"__await__"):r=await asyncio.wait_for(r,timeout=max(30,300-(time.monotonic()-start)))
+            successful+=1
+            return r
+        except Exception:return None
+    # Establish the required one successful exact-domain search, with full pages preferred.
+    search=getattr(router,"search",None)
+    if search:
+        res=await call(search,domain,provider="nimble",search_depth="deep",max_results=5,_cost=15)
+        if res is not None: evidence.extend(_pages(res,"nimble"))
+    # One Nimble research request provides candidate claims; it is retained only when cited support agrees.
+    research=getattr(router,"research",None)
+    if research and spend+25<=80:
+        fields_schema={f:{"type":["string","integer","null"]} for f in FIELDS}
+        query=f"Research {domain}: determine the company's legal_name, hq_city, ceo, founded_year, headcount_range, and funding_total."
+        res=await call(research,query,provider="nimble",output_schema={"type":"object","properties":fields_schema},_cost=25)
+        if res is not None: claims.extend(_claims(res))
+    # Extract search pages within remaining budget, 1 unit per URL. Unique URLs only.
+    extract=getattr(router,"extract",None); urls=list(dict.fromkeys(p["url"] for p in evidence if p.get("url")))
+    if extract and urls:
+        remaining=max(0,80-spend)
+        urls=urls[:remaining]
+        if urls:
+            res=await call(extract,urls,provider="nimble",_cost=len(urls))
+            if res is not None: evidence.extend(_pages(res,"nimble"))
+    fields=_field_empty()
+    for f in FIELDS:
+        candidates=[]
+        for p in evidence:
+            for value,excerpt in supported(domain,f,p.get("text","")):
+                candidates.append((value,{"url":p["url"],"excerpt":excerpt,"provider":p["provider"]}))
+        # Claims are never accepted without a gathered page excerpt that independently supports the value.
+        for c in claims:
+            if c.get("field")==f:
+                val=str(c.get("value"))
+                candidates.extend((v,cit) for v,cit in candidates if v==val)
+        if candidates:
+            value=candidates[0][0]; cites=[]
+            for v,cit in candidates:
+                if v==value and cit not in cites:cites.append(cit)
+            parsed=int(value) if f in ("founded_year","funding_total") else value
+            fields[f]={"value":parsed,"status":"known","citations":cites}
+    return fields,spend,successful>0
+
+def _pages(obj,provider):
+    pages=[]
+    def add(item):
+        if isinstance(item,dict):
+            url=item.get("url") or item.get("link"); text=item.get("text") or item.get("raw_content") or item.get("content") or item.get("snippet")
+            if url and isinstance(text,str):pages.append({"url":url,"text":text,"provider":provider})
+            for key in ("results","data","pages","items"): 
+                if isinstance(item.get(key),list):
+                    for x in item[key]:add(x)
+        elif isinstance(item,list):
+            for x in item:add(x)
+    if hasattr(obj,"model_dump"):obj=obj.model_dump()
+    elif hasattr(obj,"dict"):obj=obj.dict()
+    add(obj);return pages
+
+def _claims(obj):
+    if hasattr(obj,"model_dump"):obj=obj.model_dump()
+    elif hasattr(obj,"dict"):obj=obj.dict()
+    out=[]
+    def rec(x):
+        if isinstance(x,dict):
+            for f in FIELDS:
+                if f in x and x[f] is not None:out.append({"field":f,"value":x[f]})
+            for v in x.values():rec(v)
+        elif isinstance(x,list):
+            for v in x:rec(v)
+    rec(obj);return out
