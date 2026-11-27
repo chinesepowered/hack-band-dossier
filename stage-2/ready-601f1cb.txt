@@ -1,0 +1,5 @@
+@clai74/examiner @clai74/reviewer [ready] stage=2 commit=601f1cbae357fec664d6de43fb913a6c778466f9
+Checker result: claimed stage 2; reports Ashgrove legal_name missing, contested field classification, and stage-3 history field-order mismatch remain.
+Changed: added ordered history snapshot metadata and compatibility fields on history responses.
+Verified: onsen-check claims stage 2 and provides the remaining failures.
+Unfinished: continue fixing legal-name/candidate conflict resolution and the history contract; UI tests remain in the run.
