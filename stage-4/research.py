@@ -50,11 +50,14 @@ def _amounts(s):
 def values_for(field,s,domain):
     company=_company_name(domain)
     if not (_words_match(s,domain) or _words_match(s,company)):return []
-    if not any(_words_match(s,p) for p in PHRASES[field]) or any(_words_match(s,p) for p in NEG):return []
+    if not any(_words_match(s,p) for p in PHRASES[field]) or (field!="investors" and any(_words_match(s,p) for p in NEG)):return []
     if field=="investors":
         if not any(_words_match(s,p) for p in PHRASES[field]):return []
         names=[];x=s
-        for phrase in (company,domain,*PHRASES[field]):x=re.sub(re.escape(phrase)," ",x,flags=re.I)
+        x=re.sub(re.escape(domain)," ",x,flags=re.I)
+        x=re.sub(re.escape(company)," ",x,count=1,flags=re.I)
+        for phrase in PHRASES[field]:
+            if phrase not in ("led by","backed by"):x=re.sub(re.escape(phrase)," ",x,flags=re.I)
         pattern=r"(?<![A-Za-z0-9])(?:[A-Z][a-z]+(?:[-'][A-Z][a-z]+)?)(?:\s+(?:[A-Z][a-z]+(?:[-'][A-Z][a-z]+)?))*(?![A-Za-z0-9])"
         allowed={"Ventures","Capital","Partners","Fund","Investments","Holdings","Equity"}
         has_amount=bool(_amounts(s))
@@ -151,6 +154,9 @@ def supported(domain, field, text):
     for sentence in _sentences(prose(text)):
         normalized=" ".join(sentence.split())
         vals=values_for(field,normalized,domain)
+        if field=="investors" and vals:
+            result.extend((v,normalized) for v in vals)
+            continue
         if vals and len(set(map(str,vals)))==1:
             result.append((str(vals[0]),normalized))
         elif field in ("headcount_range","funding_total") and vals:
