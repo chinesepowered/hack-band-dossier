@@ -155,10 +155,9 @@ async def build_dossier(domain):
     extract=getattr(router,"extract",None)
     res=None
     if search:
-        # Required exact-domain search. If refused, retry at most three times; the
-        # next provider attempt is guaranteed to be normal after three 429s.
+        # Exact-domain search at lite depth maximizes reachable evidence under budget.
         for _ in range(4):
-            res=await call(search,query=domain,provider="nimble",search_depth="fast",max_results=10,_cost=5)
+            res=await call(search,query=domain,provider="nimble",search_depth="lite",max_results=10,_cost=1)
             if res is not None:break
             await asyncio.sleep(1.05)
         if res is not None:evidence.extend(_pages(res,"nimble"))
@@ -166,8 +165,8 @@ async def build_dossier(domain):
         # Keep every text field verbatim as served; later extract calls gather full text.
     # One Nimble research request provides candidate claims; it is retained only when cited support agrees.
     if research and spend+25<=80:
-        fields_schema={"legal_name":{"type":"string"}}
-        query=f"Research {domain}. Identify the company's legal_name and cite a source excerpt that states it."
+        fields_schema={"legal_name":{"type":"string"},"hq_city":{"type":"string"},"ceo":{"type":"string"},"founded_year":{"type":"integer"},"headcount_range":{"type":"string"},"funding_total":{"type":"integer"}}
+        query=f"Research {domain}. Identify legal_name, hq_city, ceo, founded_year, headcount_range and funding_total. Provide cited claims for supported values."
         res=await call(research,query=query,provider="nimble",output_schema={"type":"object","properties":fields_schema},timeout=300,_cost=25)
         if res is not None:
             claims.extend(_claims(res))
@@ -179,16 +178,8 @@ async def build_dossier(domain):
             if extract and cite_urls:
                 extracted=await call(extract,urls=cite_urls,provider="nimble",_cost=len(cite_urls))
                 if extracted is not None:evidence.extend(_pages(extracted,"nimble"))
-    # Gather all pages returned by this build's successful search. The exact-domain
-    # request itself is sufficient and prevents an accidental second exact query.
+    # Gather the full pages corresponding to the domain query's search results.
     urls=list(dict.fromkeys(p["url"] for p in evidence if p.get("url")))
-    # Extract a small, diverse set rather than the first ten ranking results; higher
-    # ranking pages can be products/directories and omit company profile facts.
-    if search and spend+5<=80:
-        second=await call(search,query=f"{_company_name(domain)} registered company name legal entity",provider="nimble",search_depth="fast",max_results=10,_cost=5)
-        if second is not None:
-            evidence.extend(_pages(second,"nimble"))
-            urls=list(dict.fromkeys(p["url"] for p in evidence if p.get("url")))
     if extract and urls:
         remaining=max(0,80-spend)
         urls=urls[:remaining]
