@@ -357,6 +357,7 @@ async def create_batch(req:Request):
                 fields["executives"]={"value":None,"status":"unknown","true_from":None,"learned_at":None,"citations":[],"candidates":[]}
                 fields["investors"]={"value":None,"status":"unknown","true_from":None,"learned_at":None,"citations":[],"candidates":[],"origins":[],"corroborated":False,"corroborated_since":None}
                 d={"dossier_id":fresh_id("d"),"domain":domain,"state":"building","researched_at":None,"spent_units":0,"fields":fields,"builds":[],"field_history":{f:[] for f in ALL_FIELDS},"history":[]}
+                d["standing_origins"]={f:{} for f in ALL_FIELDS}
                 state["dossiers"][domain]=d;to_build.append(domain);entries.append({"domain":domain,"state":"building"})
             else:entries.append({"domain":domain,"state":d["state"]})
         batch={"batch_id":bid,"owner":uid,"state":"running" if to_build else "done","budget_units":budget,"spent_units":0,"dossiers":entries,"pending":len(to_build)}
