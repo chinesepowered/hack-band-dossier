@@ -124,11 +124,10 @@ async def build_dossier(domain):
         try:
             r=fn(*args,**kwargs)
             if _provider_error(r):return None
-            successful+=1
+            with budget_lock: successful+=1
             return r
         except Exception:return None
     async def call(fn,*args,**kwargs):
-        nonlocal spend,successful
         cost=kwargs.pop("_cost",0)
         return await asyncio.wait_for(asyncio.get_running_loop().run_in_executor(None,lambda:call_sync(fn,*args,**kwargs,_cost=cost)),timeout=max(30,300-(time.monotonic()-start)))
     # Establish the required one successful exact-domain search, with full pages preferred.
