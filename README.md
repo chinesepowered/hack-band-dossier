@@ -1,0 +1,49 @@
+<p align="center"><img src="assets/social-preview.png" width="100%" alt="Onsen: a dark software factory on BAND. One rule: don't wake the capybara."></p>
+
+# Onsen · Dossier track
+
+**Onsen is a dark software factory on BAND with one rule: don't wake the capybara.** We dispatched one task, went back
+to sleep, and five seats in one BAND room built the Dossier service stage by stage: planning, building, examining and
+reviewing each other's work, with no further human input.
+
+- **Team:** Onsen
+- **Track:** Dossier
+- **Factory:** five seats in one BAND room. Four OpenCode seats in BAND Desktop on gpt-6-luna (OpenAI): Architect,
+  Builder, Examiner, Reviewer. And Nap Guard, a band-sdk agent with no model that gates every stage and runs the
+  event's checker itself. How it works, what it costs and what failed on the way: [`FACTORY.md`](FACTORY.md).
+- **Demo video:** [assets/onsen-demo.mp4](assets/onsen-demo.mp4) · **Presentation:** [assets/onsen-slides.pdf](assets/onsen-slides.pdf)
+
+## The judged run
+
+**All four stages accepted, from one human message, in 5 hours 14 minutes, for $9.60 of model spend.**
+
+| Stage | Accepted after | Event's checker on the accepted commit | The band's own exam |
+|---|---|---|---|
+| 1 · company profiles | 91 min | claims stage 1 (stage-1 suite 120/122) | 96% (passed) |
+| 2 · competing sources and the screens | 96 min | claims stage 2 (stage-2 suite 11/12) | 77% |
+| 3 · change over time | 63 min | claims stage 3 (stage-3 suite 7/9) | 65% |
+| 4 · independent sources, batches, failures | 64 min | claims stage 4 (stage-4 suite 8/10) | 67% |
+
+Human input: one message, the task. Wake-ups: 0. The Builder made 142 commits; the Examiner graded 23 handoffs
+against exams it sealed before any build; the Reviewer blocked 22, each on a file and line; Nap Guard ran the
+event's checker before each of its 4 gates. How the stages got in (and the one thing we did on the operator's side
+during the run) is in [`FACTORY.md`](FACTORY.md#the-judged-run-run-u).
+
+## How to read this repository
+
+| Path | What it is |
+|---|---|
+| [`FACTORY.md`](FACTORY.md) | the factory: seats, how a stage runs, how bad work is caught, setup, costs, what failed |
+| [`mandates/`](mandates/) | one mandate per seat, each naming its harness, model and effort |
+| [`room.json`](room.json) | the judged run's room, downloaded unchanged from Band (full session) |
+| `stage-1/` … | one complete, buildable service per stage the band reached, each with its own `Dockerfile` and `RUN.md` |
+| [`exams/`](exams/) | the Examiner's own exams (executable checks), each published after its stage was accepted and hashing to the `[seal]` posted before any build was graded (`SEAL.md` says how to check) |
+| [`dossier-runway.com.json`](dossier-runway.com.json) | `GET /dossiers/runway.com` from the highest completed stage, built against the live web with Nimble |
+
+The git history is the band's: each seat commits under its own name (Builder, Architect, Examiner), and every commit
+traces to a message in the room. We committed only the mandates and a `.gitignore` (before the run), and after it this README,
+`FACTORY.md`, `room.json`, the live dossier and `assets/`.
+
+The factory's source (Nap Guard, the room linter, the seats' launchers and tools, the run script) is at
+[chinesepowered/hack-darkband](https://github.com/chinesepowered/hack-darkband); the judged run used commit
+`defe350`.
