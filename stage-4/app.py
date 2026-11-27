@@ -165,6 +165,10 @@ def persist_state():
         os.makedirs(directory,exist_ok=True)
         tmp=path+".tmp"
         serial=copy.deepcopy(state)
+        caps=serial.get("budget_caps",{})
+        for b in serial.get("batches",{}).values():
+            cap=caps.get(b.get("batch_id"),{})
+            if cap:b["spent_units"]=min(b.get("budget_units",cap.get("used",0)),cap.get("used",0))
         if isinstance(serial.get("idem"),dict):serial["idem"]=[{"uid":k[0],"key":k[1],**v} for k,v in serial["idem"].items()]
         with open(tmp,"w",encoding="utf-8") as f:json.dump(serial,f,separators=(",",":"),ensure_ascii=False)
         os.replace(tmp,path)
@@ -605,7 +609,7 @@ def update_batch_build(domain,spent,outcome):
         if not batch_id:return
         batch=state.get("batches",{}).get(batch_id)
         if not batch:return
-        batch["spent_units"]+=spent
+        batch["spent_units"]=min(batch["budget_units"],max(batch.get("spent_units",0),state.get("budget_caps",{}).get(batch_id,{}).get("used",0)))
         entry=next((x for x in batch.get("dossiers",[]) if x["domain"]==domain),None)
         if entry:entry["state"]="ready" if outcome=="ready" else "failed"
         if not any(x.get("state")=="building" for x in batch.get("dossiers",[])):batch["state"]="done"
