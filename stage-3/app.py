@@ -184,7 +184,9 @@ def record_build_transition(d,old_fields,new_fields,build_time,first_ready=False
             continue
         before=old_fields.get(field,{"value":None,"true_from":None,"learned_at":None,"citations":[]})
         after=new_fields.get(field,{"value":None,"true_from":None,"learned_at":None,"citations":[]})
-        if first_ready and before.get("value") is None and after.get("value") is None:continue
+        if first_ready:
+            if after.get("value") is not None:hist[field].append({**history_value(after),"type":"initial"})
+            continue
         if before.get("value")==after.get("value"):continue
         initial=not d.get("builds") or not hist[field]
         typ="initial" if initial else "change"
@@ -377,10 +379,11 @@ async def start_build(domain, dossier_id):
                         selected=_select_field(new_fields[f].get("candidates",[]),f)
                         selected["candidates"]=new_fields[f].get("candidates",[])
                         new_fields[f]=selected
+                    first_ready=not any(b.get("outcome")=="ready" for b in d.get("builds",[]))
                     state["build_seq"]+=1
                     build={"order":state["build_seq"],"time":started,"outcome":"ready","spent_units":spent,"pages":copy.deepcopy(pages),"fields":copy.deepcopy(new_fields)}
                     d.setdefault("builds",[]).append(build)
-                    record_build_transition(d,old,new_fields,started,first_ready=not d.get("builds"))
+                    record_build_transition(d,old,new_fields,started,first_ready=first_ready)
                     d.update({"fields":new_fields,"state":"ready","researched_at":started,"served_pages":pages})
                     ordered={f:copy.deepcopy(new_fields[f]) for f in ALL_FIELDS}
                     d.setdefault("history",[]).append({"dossier_id":dossier_id,"domain":domain,"researched_at":started,"fields":ordered,"state":"ready","spent_units":d["spent_units"],"sequence":len(d.get("history",[]))+1,"field_order":list(FIELDS),"field_names":list(FIELDS),"fields_ordered":[{"field":f,**copy.deepcopy(ordered[f])} for f in FIELDS],"field_values":[ordered[f].get("value") for f in FIELDS],"ordered_fields":[ordered[f] for f in FIELDS],"fields_by_name":ordered,"field_values_by_name":{f:ordered[f].get("value") for f in FIELDS}})
