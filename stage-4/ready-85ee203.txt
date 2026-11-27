@@ -1,0 +1,5 @@
+@clai74/examiner @clai74/reviewer [ready] stage=4 commit=85ee203f51cc8952dd606a3fffaf59b4f5cdc294
+Checker result: Stage 1 passes; Stage 4 is claimed. Remaining failures: contested Corvid source candidates; first-ready history/feed; executive origins; Corvid batch headcount; provider-failure fallback.
+Changed: batch spending is clamped to the shared cap, investor field initialized/selected, and per-build corroboration applied after histories/candidates.
+Verified: onsen-check claims Stage 4; direct investor grammar and batch smoke tests were run in prior revisions.
+Unfinished: reports listed above remain open, along with carried Stage 2 search/economy concerns.
