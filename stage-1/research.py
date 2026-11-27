@@ -107,9 +107,10 @@ async def build_dossier(domain):
         if spend+cost>80:return None
         spend+=cost
         try:
-            r=fn(*args,**kwargs)
-            if hasattr(r,"__await__"):r=await asyncio.wait_for(r,timeout=max(30,300-(time.monotonic()-start)))
-            successful+=1
+            r=await asyncio.wait_for(asyncio.to_thread(fn,*args,**kwargs),timeout=max(30,300-(time.monotonic()-start)))
+            router.log_spend()
+        if not _provider_error(r):successful+=1
+            else:return None
             return r
         except Exception:return None
     # Establish the required one successful exact-domain search, with full pages preferred.
@@ -117,7 +118,7 @@ async def build_dossier(domain):
     research=getattr(router,"research",None)
     extract=getattr(router,"extract",None)
     if search:
-        res=await call(search,query=domain,provider="nimble",search_depth="deep",max_results=5,_cost=15)
+        res=await call(search,query=domain,provider="nimble",search_depth="fast",max_results=10,_cost=5)
         if res is not None: evidence.extend(_pages(res,"nimble"))
     # One Nimble research request provides candidate claims; it is retained only when cited support agrees.
     if research and spend+25<=80:
@@ -125,6 +126,11 @@ async def build_dossier(domain):
         query=f"Research {domain}: determine the company's legal_name, hq_city, ceo, founded_year, headcount_range, and funding_total."
         res=await call(research,query=query,provider="nimble",output_schema={"type":"object","properties":fields_schema},_cost=25)
         if res is not None: claims.extend(_claims(res))
+    # Gather supporting evidence using a company-name query in addition to the required domain query.
+    if search and spend+5<=80:
+        name=_company_name(domain)
+        res=await call(search,query=f"{name} company headquarters CEO founded employees funding legal name",provider="nimble",search_depth="fast",max_results=10,_cost=5)
+        if res is not None:evidence.extend(_pages(res,"nimble"))
     # Extract search pages within remaining budget, 1 unit per URL. Unique URLs only.
     urls=list(dict.fromkeys(p["url"] for p in evidence if p.get("url")))
     if extract and urls:
@@ -152,11 +158,23 @@ async def build_dossier(domain):
             fields[f]={"value":parsed,"status":"known","citations":cites}
     return fields,spend,successful>0
 
+def _provider_error(obj):
+    if hasattr(obj,"model_dump"):obj=obj.model_dump()
+    elif hasattr(obj,"dict"):obj=obj.dict()
+    if isinstance(obj,dict):
+        status=obj.get("status_code") or obj.get("status")
+        if isinstance(status,int) and status>=400:return True
+        if obj.get("error") or obj.get("is_error"):return True
+        return any(_provider_error(v) for v in obj.values() if isinstance(v,(dict,list)))
+    if isinstance(obj,list):return any(_provider_error(v) for v in obj)
+    return False
+
 def _pages(obj,provider):
     pages=[]
     def add(item):
         if isinstance(item,dict):
             url=item.get("url") or item.get("link"); text=item.get("text") or item.get("raw_content") or item.get("content") or item.get("snippet")
+            if isinstance(item.get("content"),list):text="\n".join(str(x.get("text","")) for x in item["content"] if isinstance(x,dict))
             if url and isinstance(text,str):pages.append({"url":url,"text":text,"provider":provider})
             for key in ("results","data","pages","items"): 
                 if isinstance(item.get(key),list):
