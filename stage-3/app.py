@@ -450,7 +450,10 @@ async def create_dossier(req: Request):
         d=state["dossiers"].get(domain)
         if d: result={"dossier_id":d["dossier_id"],"domain":domain,"state":d["state"]}; code=200
         else:
-            d={"dossier_id":fresh_id("d"),"domain":domain,"state":"building","researched_at":None,"spent_units":0,"fields":empty_fields()}
+            initial=empty_fields()
+            for f in FIELDS:initial[f].update({"candidates":[],"true_from":None,"learned_at":None})
+            initial["executives"]={"value":None,"status":"unknown","true_from":None,"learned_at":None,"citations":[],"candidates":[]}
+            d={"dossier_id":fresh_id("d"),"domain":domain,"state":"building","researched_at":None,"spent_units":0,"fields":initial,"builds":[],"field_history":{f:[] for f in ALL_FIELDS}}
             for f in FIELDS:d["fields"][f].update({"candidates":[],"true_from":None,"learned_at":None})
             d["fields"]["executives"]={"value":None,"status":"unknown","true_from":None,"learned_at":None,"citations":[],"candidates":[]}
             d["builds"]=[];d["field_history"]={f:[] for f in ALL_FIELDS}

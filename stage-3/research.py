@@ -271,7 +271,7 @@ async def build_dossier(domain,retrieved_at=None):
     # Make at most one six-field research run when the initial exact-domain
     # search yields no supported field at all. Its citation pages are gathered.
     have_supported={f for f in FIELDS if any(supported(domain,f,p.get("text","")) for p in evidence)}
-    if research and len(have_supported)<len(FIELDS) and spend+25<=80:
+    if research and not have_supported and spend+25<=80:
         fields_schema={"legal_name":{"type":"string"},"hq_city":{"type":"string"},"ceo":{"type":"string"},"founded_year":{"type":"integer"},"headcount_range":{"type":"string"},"funding_total":{"type":"integer"}}
         query=f"Research {domain}. Identify legal_name, hq_city, ceo, founded_year, headcount_range and funding_total. Provide cited claims for supported values."
         res=await call(research,query=query,provider="nimble",output_schema={"type":"object","properties":fields_schema},timeout=300,_cost=25)
