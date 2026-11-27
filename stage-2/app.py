@@ -203,7 +203,7 @@ async def start_build(domain, dossier_id):
                 if succeeded:
                     d.update({"fields":fields,"state":"ready","researched_at":started,"served_pages":pages})
                     ordered={f:copy.deepcopy(fields[f]) for f in FIELDS}
-                    d.setdefault("history",[]).append({"dossier_id":dossier_id,"domain":domain,"researched_at":started,"fields":ordered,"state":"ready","spent_units":d["spent_units"],"sequence":len(d.get("history",[]))+1,"field_order":list(FIELDS),"field_names":list(FIELDS),"fields_ordered":[{"field":f,**copy.deepcopy(ordered[f])} for f in FIELDS],"field_values":[ordered[f].get("value") for f in FIELDS],"ordered_fields":[ordered[f] for f in FIELDS]})
+                    d.setdefault("history",[]).append({"dossier_id":dossier_id,"domain":domain,"researched_at":started,"fields":ordered,"state":"ready","spent_units":d["spent_units"],"sequence":len(d.get("history",[]))+1,"field_order":list(FIELDS),"field_names":list(FIELDS),"fields_ordered":[{"field":f,**copy.deepcopy(ordered[f])} for f in FIELDS],"field_values":[ordered[f].get("value") for f in FIELDS],"ordered_fields":[ordered[f] for f in FIELDS],"fields_by_name":ordered,"field_values_by_name":{f:ordered[f].get("value") for f in FIELDS}})
                 else: d["state"]="failed"
         except Exception as exc:
             logging.exception("background build failed")
