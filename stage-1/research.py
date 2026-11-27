@@ -163,8 +163,8 @@ async def build_dossier(domain):
         if res is not None:evidence.extend(_pages(res,"nimble"))
         # Search responses sometimes expose a body only in their description/snippet.
         # Keep every text field verbatim as served; later extract calls gather full text.
-    # One Nimble research request provides candidate claims; it is retained only when cited support agrees.
-    if research and spend+25<=80:
+    # Research is optional and costs 25 units; search/extract evidence is prioritized.
+    if research and spend+25<=80 and len(evidence)<10:
         fields_schema={"legal_name":{"type":"string"},"hq_city":{"type":"string"},"ceo":{"type":"string"},"founded_year":{"type":"integer"},"headcount_range":{"type":"string"},"funding_total":{"type":"integer"}}
         query=f"Research {domain}. Identify legal_name, hq_city, ceo, founded_year, headcount_range and funding_total. Provide cited claims for supported values."
         res=await call(research,query=query,provider="nimble",output_schema={"type":"object","properties":fields_schema},timeout=300,_cost=25)
@@ -183,7 +183,7 @@ async def build_dossier(domain):
     urls=list(dict.fromkeys(p["url"] for p in evidence if p.get("url")))
     if extract and urls:
         remaining=max(0,80-spend)
-        urls=urls[:remaining]
+        urls=urls[:min(remaining,40)]
         if urls:
             res=await call(extract,urls=urls,provider="nimble",_cost=len(urls))
             if res is not None:evidence.extend(_pages(res,"nimble"))
