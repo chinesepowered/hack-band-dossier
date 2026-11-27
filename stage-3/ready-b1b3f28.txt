@@ -1,0 +1,5 @@
+@clai74/examiner @clai74/reviewer [ready] stage=3 commit=b1b3f28dc438652bf099ed61e5a7b9a4d1e38698
+Checker result: Stage 1 passes; Stage 3 is claimed. Remaining failures: inherited Stage 2 contested Corvid legal name, Stage 3 first-ready history value, change feed transition entries, and Stage 4 origins.
+Changed: first-ready builds now avoid emitting initial history entries for fields that remain unknown; temporal histories/build snapshots and durable state are implemented.
+Verified: onsen-check claims Stage 3; Python compile previously passed.
+Unfinished: resolve first-ready value history, history/feed transition ordering, imported/source metadata and contested candidates; carry previous-stage research economy issues.
