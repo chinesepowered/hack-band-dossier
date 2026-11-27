@@ -1,0 +1,92 @@
+[
+  {
+    "commit": "b1b3f28",
+    "passed": 11,
+    "total": 17,
+    "verdict": "FAIL",
+    "at": "2026-11-27T18:21:42+00:00",
+    "failed": [
+      "test_history_temporal.py::test_clock_advance_refresh_and_temporal_reads",
+      "test_history_temporal.py::test_executives_history_and_values_contract",
+      "test_history_temporal.py::test_page_version_replacement_and_null_true_from_are_preserved",
+      "test_upgrade_and_durable_state.py::test_as_of_invalid_and_before_first_ready_contract",
+      "test_upgrade_and_durable_state.py::test_values_requires_true_at_and_applies_as_of",
+      "test_upgrade_and_durable_state.py::test_history_and_feed_reads_require_auth_and_missing_domain_is_404"
+    ]
+  },
+  {
+    "commit": "d145efb",
+    "passed": 11,
+    "total": 17,
+    "verdict": "FAIL",
+    "at": "2026-11-27T18:27:40+00:00",
+    "failed": [
+      "test_history_temporal.py::test_clock_advance_refresh_and_temporal_reads",
+      "test_history_temporal.py::test_executives_history_and_values_contract",
+      "test_history_temporal.py::test_page_version_replacement_and_null_true_from_are_preserved",
+      "test_upgrade_and_durable_state.py::test_as_of_invalid_and_before_first_ready_contract",
+      "test_upgrade_and_durable_state.py::test_values_requires_true_at_and_applies_as_of",
+      "test_upgrade_and_durable_state.py::test_history_and_feed_reads_require_auth_and_missing_domain_is_404"
+    ]
+  },
+  {
+    "commit": "c9237b8",
+    "passed": 11,
+    "total": 17,
+    "verdict": "FAIL",
+    "at": "2026-11-27T18:52:26+00:00",
+    "failed": [
+      "test_history_temporal.py::test_clock_advance_refresh_and_temporal_reads",
+      "test_history_temporal.py::test_executives_history_and_values_contract",
+      "test_history_temporal.py::test_page_version_replacement_and_null_true_from_are_preserved",
+      "test_upgrade_and_durable_state.py::test_as_of_invalid_and_before_first_ready_contract",
+      "test_upgrade_and_durable_state.py::test_values_requires_true_at_and_applies_as_of",
+      "test_upgrade_and_durable_state.py::test_history_and_feed_reads_require_auth_and_missing_domain_is_404"
+    ]
+  },
+  {
+    "commit": "6bb96e7",
+    "passed": 11,
+    "total": 17,
+    "verdict": "FAIL",
+    "at": "2026-11-27T18:55:14+00:00",
+    "failed": [
+      "test_history_temporal.py::test_clock_advance_refresh_and_temporal_reads",
+      "test_history_temporal.py::test_executives_history_and_values_contract",
+      "test_history_temporal.py::test_page_version_replacement_and_null_true_from_are_preserved",
+      "test_upgrade_and_durable_state.py::test_as_of_invalid_and_before_first_ready_contract",
+      "test_upgrade_and_durable_state.py::test_values_requires_true_at_and_applies_as_of",
+      "test_upgrade_and_durable_state.py::test_history_and_feed_reads_require_auth_and_missing_domain_is_404"
+    ]
+  },
+  {
+    "commit": "738cd2d",
+    "passed": 11,
+    "total": 17,
+    "verdict": "FAIL",
+    "at": "2026-11-27T18:58:35+00:00",
+    "failed": [
+      "test_history_temporal.py::test_clock_advance_refresh_and_temporal_reads",
+      "test_history_temporal.py::test_executives_history_and_values_contract",
+      "test_history_temporal.py::test_page_version_replacement_and_null_true_from_are_preserved",
+      "test_upgrade_and_durable_state.py::test_as_of_invalid_and_before_first_ready_contract",
+      "test_upgrade_and_durable_state.py::test_values_requires_true_at_and_applies_as_of",
+      "test_upgrade_and_durable_state.py::test_history_and_feed_reads_require_auth_and_missing_domain_is_404"
+    ]
+  },
+  {
+    "commit": "0461464",
+    "passed": 11,
+    "total": 17,
+    "verdict": "FAIL",
+    "at": "2026-11-27T19:02:58+00:00",
+    "failed": [
+      "test_history_temporal.py::test_clock_advance_refresh_and_temporal_reads",
+      "test_history_temporal.py::test_executives_history_and_values_contract",
+      "test_history_temporal.py::test_page_version_replacement_and_null_true_from_are_preserved",
+      "test_upgrade_and_durable_state.py::test_as_of_invalid_and_before_first_ready_contract",
+      "test_upgrade_and_durable_state.py::test_values_requires_true_at_and_applies_as_of",
+      "test_upgrade_and_durable_state.py::test_history_and_feed_reads_require_auth_and_missing_domain_is_404"
+    ]
+  }
+]
