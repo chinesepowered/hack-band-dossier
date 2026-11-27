@@ -210,7 +210,7 @@ def supported(domain, field, text):
 def _field_empty():return {f:{"value":None,"status":"unknown","citations":[]} for f in FIELDS}
 
 def _empty_stage4_fields():
-    fields=_empty_stage4_fields()
+    fields=_field_empty()
     for f in FIELDS:fields[f].update({"true_from":None,"learned_at":None,"candidates":[],"origins":[],"corroborated":False,"corroborated_since":None})
     fields["executives"]={"value":None,"status":"unknown","true_from":None,"learned_at":None,"citations":[],"candidates":[],"origins":[],"corroborated":False,"corroborated_since":None}
     fields["investors"]={"value":None,"status":"unknown","true_from":None,"learned_at":None,"citations":[],"candidates":[],"origins":[],"corroborated":False,"corroborated_since":None}
@@ -382,7 +382,7 @@ async def build_dossier(domain,retrieved_at=None,budget_cap=None):
     if extract and claim_urls:
         extracted=await call(extract,urls=claim_urls,provider="nimble",_cost=len(claim_urls),provider_options={"render":True})
         if extracted is not None:evidence.extend(_pages(extracted,"nimble"))
-    fields=_field_empty()
+    fields=_empty_stage4_fields()
     retrieved_at=retrieved_at or datetime.now(timezone.utc).isoformat()
     for f in FIELDS:
         candidates=ranked_candidates(domain,f,evidence,retrieved_at)

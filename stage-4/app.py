@@ -543,13 +543,19 @@ async def start_build(domain, dossier_id):
                         for c in new_fields[f].get("candidates",[]):
                             prior=next((x for x in prior_candidates if x.get("value")==c.get("value") and x.get("url")==c.get("url") and x.get("provider")==c.get("provider")),None)
                             c["learned_at"]=prior.get("learned_at") if prior else started
+                            if c.get("true_from") is None:c["true_from"]=None
                         selected=_select_field(new_fields[f].get("candidates",[]),f)
                         selected["candidates"]=new_fields[f].get("candidates",[])
                         new_fields[f]=selected
+                    selected_investors=_select_field(new_fields.get("investors",{}).get("candidates",[]),"investors")
+                    selected_investors["candidates"]=new_fields.get("investors",{}).get("candidates",[])
+                    new_fields["investors"]=selected_investors
                     for f in ("executives","investors"):
                         selected=_select_field(new_fields.get(f,{}).get("candidates",[]),f)
                         selected["candidates"]=new_fields.get(f,{}).get("candidates",[])
                         new_fields[f]=selected
+                    # Stage 4 investor field must be present for every dossier snapshot.
+                    new_fields.setdefault("investors",_select_field([],"investors"))
                     first_ready=not any(b.get("outcome")=="ready" for b in d.get("builds",[]))
                     state["build_seq"]+=1
                     build={"order":state["build_seq"],"time":started,"outcome":"ready","spent_units":spent,"pages":copy.deepcopy(pages),"fields":copy.deepcopy(new_fields)}
