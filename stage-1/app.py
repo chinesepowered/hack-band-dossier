@@ -141,7 +141,8 @@ async def start_build(domain, dossier_id):
         generation=state.get("generation",0)
     def run_sync():
         try:
-            result=asyncio.run(build_dossier(domain))
+            result=run_background_test(domain)
+            if isinstance(result,Exception):raise result
             fields, spent, succeeded=result
             with lock:
                 d=state["dossiers"].get(domain)
