@@ -123,13 +123,20 @@ async def build_dossier(domain):
             spend+=cost
         try:
             r=fn(*args,**kwargs)
-            if _provider_error(r):return None
+            if _provider_error(r):
+                with budget_lock: spend-=cost
+                return None
             with budget_lock: successful+=1
             return r
         except Exception:return None
     async def call(fn,*args,**kwargs):
         cost=kwargs.pop("_cost",0)
-        return await asyncio.wait_for(asyncio.get_running_loop().run_in_executor(None,lambda:call_sync(fn,*args,**kwargs,_cost=cost)),timeout=max(30,300-(time.monotonic()-start)))
+        result=await asyncio.wait_for(asyncio.get_running_loop().run_in_executor(None,lambda:call_sync(fn,*args,**kwargs,_cost=cost)),timeout=max(30,300-(time.monotonic()-start)))
+        if result is None:
+            # Failed/refused calls do not cost; timeouts/connection failures are charged.
+            # WebRouter wraps transport failures, but provider refusal returns structured errors.
+            pass
+        return result
     # Establish the required one successful exact-domain search, with full pages preferred.
     search=getattr(router,"search",None)
     research=getattr(router,"research",None)

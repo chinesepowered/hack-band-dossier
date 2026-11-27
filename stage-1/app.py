@@ -117,7 +117,8 @@ async def set_clock(req: Request):
 async def signup(req: Request):
     try: o=await body_obj(req)
     except TypeError: return error(400,"malformed_request")
-    if not all(isinstance(o.get(k),str) for k in ("email","password","display_name")): return error(400,"malformed_request")
+    if any(k in o and not isinstance(o[k],str) for k in ("email","password","display_name")): return error(400,"malformed_request")
+    if any(k not in o for k in ("email","password","display_name")): return error(422,"validation_failed")
     e=o["email"].strip().lower(); p=o["password"]; n=o["display_name"]
     if not re.fullmatch(r"[^\s@]+@[^\s@]+",e) or len(p)<8 or not n or len(n)>100: return error(422,"validation_failed")
     with lock:
@@ -130,7 +131,8 @@ async def signup(req: Request):
 async def login(req: Request):
     try: o=await body_obj(req)
     except TypeError: return error(400,"malformed_request")
-    if not isinstance(o.get("email"),str) or not isinstance(o.get("password"),str): return error(400,"malformed_request")
+    if any(k in o and not isinstance(o[k],str) for k in ("email","password")): return error(400,"malformed_request")
+    if not isinstance(o.get("email"),str) or not isinstance(o.get("password"),str):return error(422,"validation_failed")
     with lock:
         uid=state["emails"].get(o["email"].strip().lower()); u=state["users"].get(uid) if uid else None
         if not u or not secrets.compare_digest(u["password_hash"],pw_hash(o["password"])): return error(401,"unauthenticated")
@@ -201,6 +203,7 @@ async def create_dossier(req: Request):
         if status=="invalid":return error(422,"validation_failed")
         if status=="reuse":return error(409,"idempotency_key_reuse")
         if status=="replay":return json_response(sig)
+    if "domain" in o and not isinstance(o["domain"],str): return error(400,"malformed_request")
     if not isinstance(o.get("domain"),str): return error(422,"validation_failed")
     try: domain=norm_domain(o["domain"])
     except Exception:return error(422,"validation_failed")
