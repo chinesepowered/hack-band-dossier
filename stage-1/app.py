@@ -59,6 +59,8 @@ def empty_fields(): return {f:{"value":None,"status":"unknown","citations":[]} f
 
 def fresh_id(prefix): return prefix+"_"+uuid.uuid4().hex[:20]
 
+active_builds=set()
+
 def service_lifespan_start():
     import traceback
     threading.excepthook=lambda args: traceback.print_exception(args.exc_type,args.exc_value,args.exc_traceback)
@@ -140,9 +142,10 @@ def stub_fields(): return empty_fields()
 async def start_build(domain, dossier_id):
     with lock:
         d=state["dossiers"].get(domain)
-        if not d or d["state"]=="building": return
+        if not d or (domain,dossier_id) in active_builds: return
         d["state"]="building"; started=now()
         generation=state.get("generation",0)
+        active_builds.add((domain,dossier_id))
     async def run_async():
         try:
             logging.info("build coroutine started for %s",domain)
@@ -162,6 +165,8 @@ async def start_build(domain, dossier_id):
                 if generation==state.get("generation",0) and d and d["dossier_id"]==dossier_id:
                     d["state"]="failed"
                     d["build_error"]=repr(exc)
+        finally:
+            with lock: active_builds.discard((domain,dossier_id))
     # Build calls run on the ASGI loop; WebRouter's sync clients are isolated via
     # the executor in research.py.
     asyncio.create_task(run_async())
