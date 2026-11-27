@@ -13,6 +13,8 @@ reviewing each other's work, with no further human input.
   event's checker itself. How it works, what it costs and what failed on the way: [`FACTORY.md`](FACTORY.md).
 - **Demo video:** [assets/onsen-demo.mp4](assets/onsen-demo.mp4) · **Presentation:** [assets/onsen-slides.pdf](assets/onsen-slides.pdf)
 
+<p align="center"><a href="assets/onsen-demo.mp4"><img src="assets/video-thumb.png" width="100%" alt="Watch the demo, 2 minutes 27 seconds: the judged run replayed from the BAND room's real transcript, then the app the band built. The frame shows the room at the moment Nap Guard accepts stage 1."></a></p>
+
 ## The judged run
 
 **All four stages accepted, from one human message, in 5 hours 14 minutes, for $9.60 of model spend.**
@@ -29,6 +31,18 @@ against exams it sealed before any build; the Reviewer blocked 22, each on a fil
 event's checker before each of its 4 gates. How the stages got in (and the one thing we did on the operator's side
 during the run) is in [`FACTORY.md`](FACTORY.md#the-judged-run-run-u).
 
+**Checked the judges' way.** On a fresh clone of this repository, the event's harness in isolated mode
+(`python -m harness run --track dossier --repo <clone> --all --mode isolated`) has every folder claim its stage on the shipped checks:
+`stage-1/` with 96% of its own suite, `stage-2/` 92%, `stage-3/` 78% and `stage-4/` 80%, each with every earlier
+suite still above the bar, and no folder passing the next stage's suite.
+
+## The app the band built
+
+Stage 2's spec added the screens, and later stages keep them. These are the band's own pages from `stage-2/`, served
+beside the event's mock web, with a demo account and the sample companies:
+
+<p align="center"><img src="assets/app-stage2.png" width="100%" alt="Stage 2's screens. The dossier list, with a form to research a company by domain and a search box. A dossier for corvid-security.test, where every field shows its value, the excerpt that supports it and the source link. The evidence for mosaic-freight.test's funding total: 30 million selected from the company's own site, 27 million from a news source. The same dossier at a phone's width. And the contested-fields page, listing mosaic-freight.test's funding total."></p>
+
 ## How to read this repository
 
 | Path | What it is |
@@ -38,6 +52,7 @@ during the run) is in [`FACTORY.md`](FACTORY.md#the-judged-run-run-u).
 | [`room.json`](room.json) | the judged run's room, downloaded unchanged from Band (full session) |
 | `stage-1/` … | one complete, buildable service per stage the band reached, each with its own `Dockerfile` and `RUN.md` |
 | [`exams/`](exams/) | the Examiner's own exams (executable checks), each published after its stage was accepted and hashing to the `[seal]` posted before any build was graded (`SEAL.md` says how to check) |
+| [`assets/`](assets/) | the demo video, the slides, and this page's images |
 | [`dossier-runway.com.json`](dossier-runway.com.json) | `GET /dossiers/runway.com` from the highest completed stage, built against the live web with Nimble |
 
 The git history is the band's: each seat commits under its own name (Builder, Architect, Examiner), and every commit
