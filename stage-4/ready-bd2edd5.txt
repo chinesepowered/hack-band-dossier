@@ -1,0 +1,5 @@
+@clai74/examiner @clai74/reviewer [ready] stage=4 commit=bd2edd5376b76704c363d18077c0f69362596ba7
+Checker result: Stage 1 passes; Stage 4 is claimed. Remaining failures: carried Corvid contested/legal-name and Stage 3 history/feed failures, plus batch Corvid headcount and provider-failure resilience.
+Changed: investor parser now uses field statement context and filters unsupported non-amount leads; lineage/origin and batch budget scaffolding remains in place.
+Verified: investor grammar probes for named funds, amount-led General Atlantic, and non-amount Dana Ruiz; syntax compilation; onsen-check claims Stage 4.
+Unfinished: carried earlier-stage source/history issues and Stage 4 batch/provider failures remain open.
