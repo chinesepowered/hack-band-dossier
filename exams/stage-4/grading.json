@@ -1,0 +1,110 @@
+[
+  {
+    "commit": "4317b24",
+    "passed": 18,
+    "total": 27,
+    "verdict": "FAIL",
+    "at": "2026-11-27T19:30:58+00:00",
+    "failed": [
+      "test_investors_batches.py::test_batch_owner_idempotency_domain_normalization_and_existing_dossiers",
+      "test_investors_batches.py::test_batch_invalid_entries_and_duplicate_normalized_domains_are_atomic",
+      "test_investors_batches.py::test_batches_enforce_shared_budget_and_count_only_new_domains",
+      "test_investors_batches.py::test_selected_value_origins_and_standing_origin_shape",
+      "test_investors_batches.py::test_origins_resolve_registry_lineage_and_keep_standing_origins",
+      "test_investors_batches.py::test_batch_auth_required_before_missing_key",
+      "test_more_stage4_edges.py::test_batch_same_key_different_body_conflicts_before_domain_validation",
+      "test_more_stage4_edges.py::test_batch_wrong_json_type_domains_is_malformed_but_budget_type_is_validation",
+      "test_origins_investors.py::test_own_kind_requires_company_registrant_and_lookalikes_are_aggregators"
+    ]
+  },
+  {
+    "commit": "bd2edd5",
+    "passed": 18,
+    "total": 27,
+    "verdict": "FAIL",
+    "at": "2026-11-27T19:36:32+00:00",
+    "failed": [
+      "test_investors_batches.py::test_batch_owner_idempotency_domain_normalization_and_existing_dossiers",
+      "test_investors_batches.py::test_batch_invalid_entries_and_duplicate_normalized_domains_are_atomic",
+      "test_investors_batches.py::test_batches_enforce_shared_budget_and_count_only_new_domains",
+      "test_investors_batches.py::test_selected_value_origins_and_standing_origin_shape",
+      "test_investors_batches.py::test_origins_resolve_registry_lineage_and_keep_standing_origins",
+      "test_investors_batches.py::test_batch_auth_required_before_missing_key",
+      "test_more_stage4_edges.py::test_batch_same_key_different_body_conflicts_before_domain_validation",
+      "test_more_stage4_edges.py::test_batch_wrong_json_type_domains_is_malformed_but_budget_type_is_validation",
+      "test_origins_investors.py::test_own_kind_requires_company_registrant_and_lookalikes_are_aggregators"
+    ]
+  },
+  {
+    "commit": "85ee203",
+    "passed": 18,
+    "total": 27,
+    "verdict": "FAIL",
+    "at": "2026-11-27T19:45:06+00:00",
+    "failed": [
+      "test_investors_batches.py::test_batch_owner_idempotency_domain_normalization_and_existing_dossiers",
+      "test_investors_batches.py::test_batch_invalid_entries_and_duplicate_normalized_domains_are_atomic",
+      "test_investors_batches.py::test_batches_enforce_shared_budget_and_count_only_new_domains",
+      "test_investors_batches.py::test_selected_value_origins_and_standing_origin_shape",
+      "test_investors_batches.py::test_origins_resolve_registry_lineage_and_keep_standing_origins",
+      "test_investors_batches.py::test_batch_auth_required_before_missing_key",
+      "test_more_stage4_edges.py::test_batch_same_key_different_body_conflicts_before_domain_validation",
+      "test_more_stage4_edges.py::test_batch_wrong_json_type_domains_is_malformed_but_budget_type_is_validation",
+      "test_origins_investors.py::test_own_kind_requires_company_registrant_and_lookalikes_are_aggregators"
+    ]
+  },
+  {
+    "commit": "123f296",
+    "passed": 18,
+    "total": 27,
+    "verdict": "FAIL",
+    "at": "2026-11-27T19:52:11+00:00",
+    "failed": [
+      "test_investors_batches.py::test_batch_owner_idempotency_domain_normalization_and_existing_dossiers",
+      "test_investors_batches.py::test_batch_invalid_entries_and_duplicate_normalized_domains_are_atomic",
+      "test_investors_batches.py::test_batches_enforce_shared_budget_and_count_only_new_domains",
+      "test_investors_batches.py::test_selected_value_origins_and_standing_origin_shape",
+      "test_investors_batches.py::test_origins_resolve_registry_lineage_and_keep_standing_origins",
+      "test_investors_batches.py::test_batch_auth_required_before_missing_key",
+      "test_more_stage4_edges.py::test_batch_same_key_different_body_conflicts_before_domain_validation",
+      "test_more_stage4_edges.py::test_batch_wrong_json_type_domains_is_malformed_but_budget_type_is_validation",
+      "test_origins_investors.py::test_own_kind_requires_company_registrant_and_lookalikes_are_aggregators"
+    ]
+  },
+  {
+    "commit": "9edf7b2",
+    "passed": 18,
+    "total": 27,
+    "verdict": "FAIL",
+    "at": "2026-11-27T19:57:50+00:00",
+    "failed": [
+      "test_investors_batches.py::test_batch_owner_idempotency_domain_normalization_and_existing_dossiers",
+      "test_investors_batches.py::test_batch_invalid_entries_and_duplicate_normalized_domains_are_atomic",
+      "test_investors_batches.py::test_batches_enforce_shared_budget_and_count_only_new_domains",
+      "test_investors_batches.py::test_selected_value_origins_and_standing_origin_shape",
+      "test_investors_batches.py::test_origins_resolve_registry_lineage_and_keep_standing_origins",
+      "test_investors_batches.py::test_batch_auth_required_before_missing_key",
+      "test_more_stage4_edges.py::test_batch_same_key_different_body_conflicts_before_domain_validation",
+      "test_more_stage4_edges.py::test_batch_wrong_json_type_domains_is_malformed_but_budget_type_is_validation",
+      "test_origins_investors.py::test_own_kind_requires_company_registrant_and_lookalikes_are_aggregators"
+    ]
+  },
+  {
+    "commit": "94d503d",
+    "passed": 18,
+    "total": 27,
+    "verdict": "FAIL",
+    "at": "2026-11-27T20:05:37+00:00",
+    "failed": [
+      "test_investors_batches.py::test_batch_owner_idempotency_domain_normalization_and_existing_dossiers",
+      "test_investors_batches.py::test_batch_invalid_entries_and_duplicate_normalized_domains_are_atomic",
+      "test_investors_batches.py::test_batches_enforce_shared_budget_and_count_only_new_domains",
+      "test_investors_batches.py::test_selected_value_origins_and_standing_origin_shape",
+      "test_investors_batches.py::test_origins_resolve_registry_lineage_and_keep_standing_origins",
+      "test_investors_batches.py::test_batch_auth_required_before_missing_key",
+      "test_more_stage4_edges.py::test_batch_same_key_different_body_conflicts_before_domain_validation",
+      "test_more_stage4_edges.py::test_batch_wrong_json_type_domains_is_malformed_but_budget_type_is_validation",
+      "test_origins_investors.py::test_own_kind_requires_company_registrant_and_lookalikes_are_aggregators"
+    ]
+  }
+]
