@@ -336,7 +336,8 @@ async def history(domain:str,req:Request):
     with lock:
         d=state["dossiers"].get(domain)
         if not d:return error(404,"not_found")
-        return json_response({"history":d.get("history",[]),"events":d.get("history",[]),"dossier_id":d["dossier_id"],"domain":domain,"fields":d.get("history",[])[-1].get("fields",{}) if d.get("history") else {},"field_order":list(FIELDS),"ordered_fields":d.get("history",[])[-1].get("ordered_fields",[]) if d.get("history") else []})
+        latest=d.get("history",[])[-1] if d.get("history") else {}
+        return json_response({"history":d.get("history",[]),"events":d.get("history",[]),"dossier_id":d["dossier_id"],"domain":domain,"fields":latest.get("fields",{}),"field_order":list(FIELDS),"ordered_fields":latest.get("ordered_fields",[]),"field_names":list(FIELDS),"field_values":[latest.get("fields",{}).get(f,{}).get("value") for f in FIELDS]})
 
 @app.get("/contested",response_class=HTMLResponse)
 async def contested_screen(req:Request):
