@@ -69,9 +69,16 @@ def _executive_candidates(domain,pages,retrieved):
         for title,phrases in TITLE_FIELDS.items():
             for sentence in _sentences(prose(meta["text"])):
                 if not (_words_match(sentence,domain) or _words_match(sentence,company)) or any(_words_match(sentence,n) for n in NEG):continue
+                if not any(_words_match(sentence,phrase) for phrase in phrases):continue
+                prose_sentence=sentence
+                for phrase in phrases:
+                    # Skip incomplete title-only statements lacking a person name.
+                    if re.search(re.escape(phrase)+r"\s+([A-Z][a-z]+\s+){1,2}[A-Z][a-z]+",sentence,re.I):break
+                else:continue
                 x=re.sub(re.escape(company)," ",sentence,flags=re.I)
                 x=re.sub(re.escape(domain)," ",x,flags=re.I)
                 for phrase in phrases:x=re.sub(re.escape(phrase)," ",x,flags=re.I)
+                x=re.sub(r"\b(?:CEO|chief executive officer|chief executive)\b", " ", x, flags=re.I)
                 m=re.search(r"(?<![A-Za-z0-9])(?:[A-Z][a-z]+(?:[-'][A-Z][a-z]+)?\s+){1,2}[A-Z][a-z]+(?:[-'][A-Z][a-z]+)?(?![A-Za-z0-9])",x)
                 if not m:continue
                 name=m.group().strip()
@@ -349,7 +356,9 @@ async def start_build(domain, dossier_id):
                 if generation != state.get("generation",0) or not d or d["dossier_id"]!=dossier_id: return
                 d["spent_units"]+=spent
                 if succeeded:
-                    old=d.get("fields",copy.deepcopy(fields))
+                    old=copy.deepcopy(d.get("fields",{}))
+                    if not old:
+                        old={f:{"value":None,"status":"unknown","true_from":None,"learned_at":None,"citations":[],"candidates":[]} for f in ALL_FIELDS}
                     new_fields=copy.deepcopy(fields)
                     # Learn candidates on first acquisition by field/value/page/provider.
                     prior_candidates=[c for f in ALL_FIELDS for c in d.get("fields",{}).get(f,{}).get("candidates",[])]
