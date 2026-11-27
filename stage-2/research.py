@@ -264,10 +264,10 @@ async def build_dossier(domain,retrieved_at=None):
             if res is not None:break
             await asyncio.sleep(1.05)
         if res is not None:evidence.extend(_pages(res,"nimble"))
-    # Research is used only when low-cost search evidence lacks critical fields;
-    # when invoked its schema always names all six stage-1 fields.
+    # Make at most one six-field research run when the initial exact-domain
+    # search yields no supported field at all. Its citation pages are gathered.
     have_supported={f for f in FIELDS if any(supported(domain,f,p.get("text","")) for p in evidence)}
-    if research and len(have_supported)<len(FIELDS) and spend+25<=80:
+    if research and not have_supported and spend+25<=80:
         fields_schema={"legal_name":{"type":"string"},"hq_city":{"type":"string"},"ceo":{"type":"string"},"founded_year":{"type":"integer"},"headcount_range":{"type":"string"},"funding_total":{"type":"integer"}}
         query=f"Research {domain}. Identify legal_name, hq_city, ceo, founded_year, headcount_range and funding_total. Provide cited claims for supported values."
         res=await call(research,query=query,provider="nimble",output_schema={"type":"object","properties":fields_schema},timeout=300,_cost=25)
@@ -281,10 +281,8 @@ async def build_dossier(domain,retrieved_at=None):
             if extract and cite_urls:
                 extracted=await call(extract,urls=cite_urls,provider="nimble",_cost=len(cite_urls))
                 if extracted is not None:evidence.extend(_pages(extracted,"nimble"))
-    # Company-naming query expands beyond results of the mandatory exact-domain query.
-    if search and spend+5<=80:
-        extra=await call(search,query=f"{_company_name(domain)} registered name headquarters CEO employees funding",provider="nimble",search_depth="fast",max_results=10,_cost=5)
-        if extra is not None:evidence.extend(_pages(extra,"nimble"))
+    # The second search is not needed when exact-domain search or its research
+    # citations yielded evidence; gather their pages once with the remaining budget.
     # Resolve returned URLs to full text; browser rendering returns the required
     # user-visible page text before any controls are activated.
     urls=list(dict.fromkeys(p["url"] for p in evidence if p.get("url")))
@@ -306,20 +304,6 @@ async def build_dossier(domain,retrieved_at=None):
     retrieved_at=retrieved_at or datetime.now(timezone.utc).isoformat()
     for f in FIELDS:
         candidates=ranked_candidates(domain,f,evidence,retrieved_at)
-        if f=="legal_name" and not candidates and research and spend+25<=80:
-            schema={x:{"type":"integer" if x in ("founded_year","funding_total") else "string"} for x in FIELDS}
-            query=f"Research {domain}; find the company's registered legal_name, hq_city, ceo, founded_year, headcount_range and funding_total. Return cited evidence."
-            res=await call(research,query=query,provider="nimble",output_schema={"type":"object","properties":schema},timeout=300,_cost=25)
-            if res is not None:
-                claims.extend(_claims(res)); evidence.extend(_pages(res,"nimble"))
-                try: cited=res.model_dump().get("citations",[])
-                except Exception:cited=[]
-                missing=list(dict.fromkeys(c.get("url") for c in cited if isinstance(c,dict) and c.get("url") and c.get("url") not in {p.get("url") for p in evidence}))
-                missing=missing[:max(0,80-spend)]
-                if extract and missing:
-                    ex=await call(extract,urls=missing,provider="nimble",_cost=len(missing),provider_options={"render":True})
-                    if ex is not None:evidence.extend(_pages(ex,"nimble"))
-                candidates=ranked_candidates(domain,f,evidence,retrieved_at)
         # Read every page cited by research even if the claim itself is unsupported;
         # only the page's own prose can yield a candidate.
         # Research claims are metadata pointers only; the cited pages have been
