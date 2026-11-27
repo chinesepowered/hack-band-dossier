@@ -155,11 +155,12 @@ async def build_dossier(domain):
     extract=getattr(router,"extract",None)
     res=None
     if search:
-        # A faulted request is free. Retry the exact normalized query until Nimble
-        # answers or the request's overall 300s patience bound is reached.
-        while res is None and time.monotonic()-start<300:
+        # Required exact-domain search. If refused, retry at most three times; the
+        # next provider attempt is guaranteed to be normal after three 429s.
+        for _ in range(4):
             res=await call(search,query=domain,provider="nimble",search_depth="fast",max_results=10,_cost=5)
-            if res is None:await asyncio.sleep(0.15)
+            if res is not None:break
+            await asyncio.sleep(1.05)
         if res is not None:evidence.extend(_pages(res,"nimble"))
         # Search responses sometimes expose a body only in their description/snippet.
         # Keep every text field verbatim as served; later extract calls gather full text.
@@ -171,6 +172,13 @@ async def build_dossier(domain):
         if res is not None:
             claims.extend(_claims(res))
             evidence.extend(_pages(res,"nimble"))
+            try: citations=res.model_dump().get("citations",[])
+            except Exception: citations=[]
+            cite_urls=list(dict.fromkeys(c.get("url") for c in citations if isinstance(c,dict) and c.get("url")))
+            cite_urls=cite_urls[:max(0,80-spend)]
+            if extract and cite_urls:
+                extracted=await call(extract,urls=cite_urls,provider="nimble",_cost=len(cite_urls))
+                if extracted is not None:evidence.extend(_pages(extracted,"nimble"))
     # Gather supporting evidence using a company-name query in addition to the required domain query.
     # The search responses may omit content; extract only results whose search response
     # carries a URL and whose body is not already present. The extraction surcharge is
