@@ -11,7 +11,7 @@ from datetime import datetime, timezone
 app = FastAPI()
 build_pool=ThreadPoolExecutor(max_workers=50)
 FIELDS = ("legal_name", "hq_city", "ceo", "founded_year", "headcount_range", "funding_total")
-ALL_FIELDS = FIELDS + ("executives",)
+ALL_FIELDS = FIELDS + ("executives","investors")
 TITLE_FIELDS={"cfo":("chief financial officer","CFO"),"coo":("chief operating officer","COO"),"cto":("chief technology officer","CTO")}
 RANGES = [(1,10),(11,50),(51,200),(201,500),(501,1000),(1001,5000),(5001,10000)]
 lock = threading.RLock()
@@ -85,7 +85,7 @@ def _executive_candidates(domain,pages,retrieved):
                 if not m:continue
                 name=m.group().strip()
                 # Keep the original sentence as a verbatim, single-sentence citation.
-                out.append({"title":title,"value":name,"url":page["url"],"excerpt":" ".join(sentence.split()),"provider":page.get("provider","nimble"),"kind":page.get("kind") or meta["kind"],"published_at":page.get("published_at") or meta["published_at"],"true_from":page.get("true_from") if page.get("true_from") is not None else meta["true_from"],"learned_at":retrieved,"retrieved_at":retrieved,"selected":False})
+                out.append({"title":title,"value":name,"url":page["url"],"excerpt":" ".join(sentence.split()),"provider":page.get("provider","nimble"),"kind":page.get("kind") or meta["kind"],"published_at":page.get("published_at") or meta["published_at"],"true_from":page.get("true_from") if page.get("true_from") is not None else meta["true_from"],"origin":page.get("origin") or meta.get("origin"),"learned_at":retrieved,"retrieved_at":retrieved,"selected":False})
     return out
 
 def _ranked(candidates):
@@ -98,6 +98,21 @@ def _ranked(candidates):
     return sorted(candidates,key=lambda c:(AUTHORITY.get(c.get("kind") or "aggregator",2), -rec(c)[1] if not rec(c)[0] else float("inf"),c.get("url",""),PROVIDER_ORDER.get(c.get("provider"),99),vkey(c.get("value"))))
 
 def _select_field(candidates,field):
+    if field=="investors":
+        ranked=_ranked(copy.deepcopy(candidates))
+        names=sorted({c["value"] for c in ranked if c.get("kind") in ("own","filing") or len({x.get("origin") for x in ranked if x.get("value")==c.get("value") and x.get("origin")})>=2})
+        for c in ranked:c["selected"]=c.get("value") in names
+        cites=[{"url":c["url"],"excerpt":c["excerpt"],"provider":c["provider"]} for name in names for c in ranked if c.get("value")==name]
+        dates=[min((c.get("true_from") for c in ranked if c.get("value")==name and c.get("true_from")),default=None) for name in names]
+        origins=sorted({c.get("origin") for c in ranked if c.get("value") in names and c.get("origin")})
+        return {"value":names or None,"status":"known" if names else "unknown","true_from":max(dates) if dates and all(dates) else None,"learned_at":max((c.get("learned_at") for c in ranked if c.get("selected")),default=None),"citations":cites,"candidates":ranked,"origins":origins,"corroborated":bool(names) and all(len({c.get("origin") for c in ranked if c.get("value")==n and c.get("origin")})>=2 for n in names),"corroborated_since":None}
+    if field=="investors":
+        ranked=_ranked(copy.deepcopy(candidates));names=sorted({c["value"] for c in ranked if c.get("kind") in ("own","filing") or len({x.get("origin") for x in ranked if x.get("value")==c.get("value") and x.get("origin")})>=2})
+        members=names or None
+        for c in ranked:c["selected"]=c.get("value") in names
+        cites=[{"url":c["url"],"excerpt":c["excerpt"],"provider":c["provider"]} for name in names for c in ranked if c.get("value")==name]
+        dates=[min((c.get("true_from") for c in ranked if c.get("value")==name and c.get("true_from")),default=None) for name in names]
+        return {"value":members,"status":"known" if names else "unknown","true_from":max(dates) if dates and all(dates) else None,"learned_at":max((c.get("learned_at") for c in ranked if c.get("selected")),default=None),"citations":cites,"candidates":ranked,"origins":sorted({c.get("origin") for c in ranked if c.get("value") in names and c.get("origin")}),"corroborated":bool(names) and all(len({c.get("origin") for c in ranked if c.get("value")==n and c.get("origin")})>=2 for n in names),"corroborated_since":None}
     if field!="executives":
         ranked=_ranked(copy.deepcopy(candidates))
         for c in ranked:c["selected"]=False
@@ -170,10 +185,48 @@ def load_state():
 async def load_persisted_state():load_state()
 
 def dated_page_candidates(domain,pages,retrieved_at):
-    from research import ranked_candidates
-    data={f:ranked_candidates(domain,f,pages,retrieved_at) for f in FIELDS}
-    data["executives"]=_ranked(_executive_candidates(domain,pages,retrieved_at))
+    from research import ranked_candidates, page_metadata, norm_host
+    enriched=copy.deepcopy(pages)
+    by_url={p.get("url"):p for p in enriched}
+    def origin(page,depth=0,visited=None):
+        from urllib.parse import urlsplit
+        visited=set() if visited is None else visited
+        meta=page_metadata(page,domain)
+        if meta.get("first_published_by"):return meta["first_published_by"]
+        canonical=meta.get("canonical")
+        if canonical and canonical!=page.get("url"):
+            if depth>=3 or canonical in visited:return norm_host(urlsplit(canonical).hostname or "")
+            original=by_url.get(canonical)
+            if original:return origin(original,depth+1,visited|{page.get("url")})
+            return norm_host(urlsplit(canonical).hostname or "")
+        if meta.get("lookalike"):return domain
+        return meta.get("registrant") or norm_host(urlsplit(page.get("url","")).hostname or "")
+    for p in enriched:
+        meta=page_metadata(p,domain);p.update({"kind":meta["kind"],"published_at":meta["published_at"],"true_from":meta["true_from"],"registrant":meta["registrant"],"origin":origin(p)})
+    data={f:ranked_candidates(domain,f,enriched,retrieved_at) for f in FIELDS}
+    for f in FIELDS:
+        data[f]=_select_field(data[f],f)
+        data[f].setdefault("origins",[]);data[f].setdefault("corroborated",False);data[f].setdefault("corroborated_since",None)
+    data["executives"]=_ranked(_executive_candidates(domain,enriched,retrieved_at))
+    from research import supported
+    investors=[]
+    for p in enriched:
+        meta=page_metadata(p,domain)
+        for name,excerpt in supported(domain,"investors",meta["text"]):
+            investors.append({"value":name,"url":p["url"],"excerpt":excerpt,"provider":p.get("provider","nimble"),"kind":meta["kind"],"published_at":meta["published_at"],"true_from":meta["true_from"],"origin":p.get("origin"),"learned_at":retrieved_at,"retrieved_at":retrieved_at,"selected":False})
+    data["investors"]=_ranked(investors)
+    data["investors"]=_select_field(data["investors"],"investors")
     return data
+
+def add_corroboration(field_obj,standing=None,since=None):
+    cands=field_obj.get("candidates",[]);value=field_obj.get("value")
+    if value is None:
+        field_obj.update({"origins":[],"corroborated":False,"corroborated_since":None});return field_obj
+    matching=[c for c in cands if c.get("value")==value]
+    origins=sorted({c.get("origin") or c.get("registrant") or "" for c in matching if c.get("origin") or c.get("registrant")})
+    field_obj["origins"]=origins;field_obj["corroborated"]=len(origins)>=2;field_obj["corroborated_since"]=since if len(origins)>=2 else None
+    for c in cands:c.setdefault("origin",c.get("registrant") or "")
+    return field_obj
 
 def history_value(field_obj):
     if not isinstance(field_obj,dict):
@@ -205,6 +258,35 @@ def record_build_transition(d,old_fields,new_fields,build_time,first_ready=False
         if not initial:
             item={"seq":state["next_seq"],"domain":d["domain"],"field":field,"type":typ,"from":before.get("value"),"to":after.get("value"),"true_from":after.get("true_from"),"learned_at":build_time}
             state["next_seq"]+=1;state["feed"].append(item)
+    # Update standing sources and corroboration transition timestamps after each ready build.
+    for field in ALL_FIELDS:
+        cur=new_fields.get(field,{})
+        if cur.get("value") is None:
+            cur.update({"origins":[],"corroborated":False,"corroborated_since":None});continue
+        old=old_fields.get(field,{})
+        same=(old.get("value")==cur.get("value"))
+        prior=d.setdefault("standing_origins",{}).get(field,{}) if same else {}
+        cands=cur.get("candidates",[])
+        if field in FIELDS:
+            selected=[c for c in cands if c.get("value")==cur.get("value")]
+            origins=set(prior.get("origins",[]))|{c.get("origin") for c in selected if c.get("origin")}
+            is_corroborated=len(origins)>=2
+        elif field=="executives":
+            origins_by_title=copy.deepcopy(prior.get("origins_by_title",{}))
+            members=cur.get("value") or []
+            for member in members:
+                title=member["title"]; names={c.get("origin") for c in cands if c.get("title")==title and c.get("value")==member["name"] and c.get("origin")}
+                origins_by_title[title]=sorted(set(origins_by_title.get(title,[]))|names)
+            origins=set(o for x in origins_by_title.values() for o in x);is_corroborated=bool(members) and all(len(origins_by_title.get(m["title"],[]))>=2 for m in members)
+            prior["origins_by_title"]=origins_by_title
+        else:
+            members=cur.get("value") or [];names=set(members)
+            origins_by_name=copy.deepcopy(prior.get("origins_by_name",{}))
+            for name in names:origins_by_name[name]=sorted(set(origins_by_name.get(name,[]))|{c.get("origin") for c in cands if c.get("value")==name and c.get("origin")})
+            origins=set(o for x in origins_by_name.values() for o in x);is_corroborated=bool(members) and all(len(origins_by_name.get(n,[]))>=2 for n in members);prior["origins_by_name"]=origins_by_name
+        since=prior.get("corroborated_since") if same and prior.get("corroborated_since") else (build_time if is_corroborated else None)
+        cur.update({"origins":sorted(origins),"corroborated":is_corroborated,"corroborated_since":since})
+        d.setdefault("standing_origins",{})[field]={**prior,"origins":sorted(origins),"corroborated_since":since}
 
 def _executive_true(field_obj,title):
     for c in field_obj.get("candidates",[]):

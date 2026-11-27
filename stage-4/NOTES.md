@@ -1,4 +1,4 @@
-# Stage 3 requirements checklist (Stages 1 and 2 remain binding)
+# Stage 4 requirements checklist (Stages 1–3 remain binding)
 
 | Requirement | Location | Verification |
 |---|---|---|
@@ -28,6 +28,14 @@
 | as_of build snapshot lookup and true_at URL version replacement | app.py | Boundary/API temporal tests |
 | Stage 1/2 upgrade synthesis and Stage 3 history/feed round-trip | app.py | Export/import compatibility scenarios |
 | Durable state after abrupt service restart | app.py | Stop/restart session/token/dossier/feed replay checks |
+| Lineage registrant/canonical/first-published parsing, lookalike classification and bounded origin resolution | research.py | Lineage corpus cases, call log and checker |
+| Candidate origins, standing-origin corroboration and corroborated_since | research.py, app.py | Repeated-build source-origin checks |
+| Investor parser, membership, temporal selection, history/feed and corroboration | research.py, app.py | Investor corpus and API checks |
+| Owner-scoped idempotent batch validation, response and shared spend budget | app.py | Batch API/call-log/concurrency tests |
+| Provider fault/429 retries and shared budget safety across builds | research.py, app.py | Fault injection, spent units and checker |
+| Restart recovery for running builds/batches with persisted reservations and idempotency | app.py | Abrupt restart + batch replay checks |
+| Stage 1–3 import/export compatibility and preserved origins/history/feed | app.py | Upgrade fixtures/checker |
+| Carry-forward: Stage 2 research cost/evidence gaps and Stage 3 first-ready history, feed/origins gaps | stage 4 implementation | Re-check against Stage 4 checker; report unresolved evidence |
 | Candidate/selected `true_from`, `learned_at`; effective/publication fallback | research.py, app.py | timestamp unit cases and checker |
 | Executives CFO/COO/CTO per-title candidates, selection, values and history | research.py, app.py | sample/title conflict tests and checker |
 | Build transition history, initial/change/correction classification, same-value no-op | app.py | repeated refresh/no-change/correction cases |

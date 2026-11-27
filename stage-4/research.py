@@ -4,7 +4,7 @@ from datetime import datetime, timezone
 
 FIELDS=("legal_name","hq_city","ceo","founded_year","headcount_range","funding_total")
 RANGES=((1,10,"1-10"),(11,50,"11-50"),(51,200,"51-200"),(201,500,"201-500"),(501,1000,"501-1000"),(1001,5000,"1001-5000"),(5001,10000,"5001-10000"),(10001,10**30,"10001+"))
-PHRASES={"legal_name":("legal name","registered name","registered as","registered company","legal entity","name of record"),"hq_city":("headquartered in","headquarters in","head office in","based in","registered office in","registered seat in"),"ceo":("chief executive officer","chief executive","CEO"),"founded_year":("founded","founding","established","incorporated"),"headcount_range":("employs","employees","staff","people","headcount","workforce"),"funding_total":("raised","funding","invested","investment")}
+PHRASES={"legal_name":("legal name","registered name","registered as","registered company","legal entity","name of record"),"hq_city":("headquartered in","headquarters in","head office in","based in","registered office in","registered seat in"),"ceo":("chief executive officer","chief executive","CEO"),"founded_year":("founded","founding","established","incorporated"),"headcount_range":("employs","employees","staff","people","headcount","workforce"),"funding_total":("raised","funding","invested","investment"),"investors":("investor","investors","led by","backed by","participated")}
 NEG=("in talks to","plans to","planning to","wants to","expects to","hopes to","aims to","seeking","could","would","might","reportedly","rumoured","former","formerly","will become","not")
 LEGAL=("Inc.","Corp.","LLC","LLP","L.P.","Ltd","Limited","Pty Ltd","plc","PLC","GmbH","AG","KG","SE","AS","A/S","ASA","AB","Oy","Oyj","B.V.","N.V.","S.A.","S.A.S.","S.L.","S.r.l.","S.p.A.","s.r.o.","a.s.","K.K.")
 def _words_match(text, phrase):
@@ -51,6 +51,22 @@ def values_for(field,s,domain):
     company=_company_name(domain)
     if not (_words_match(s,domain) or _words_match(s,company)):return []
     if not any(_words_match(s,p) for p in PHRASES[field]) or any(_words_match(s,p) for p in NEG):return []
+    if field=="investors":
+        if not any(_words_match(s,p) for p in PHRASES[field]):return []
+        names=[];x=s
+        for phrase in (company,domain,*PHRASES[field]):x=re.sub(re.escape(phrase)," ",x,flags=re.I)
+        pattern=r"(?<![A-Za-z0-9])(?:[A-Z][a-z]+(?:[-'][A-Z][a-z]+)?)(?:\s+(?:[A-Z][a-z]+(?:[-'][A-Z][a-z]+)?))*(?![A-Za-z0-9])"
+        allowed={"Ventures","Capital","Partners","Fund","Investments","Holdings","Equity"}
+        has_amount=bool(_amounts(s))
+        for m in re.finditer(pattern,x):
+            words=m.group().split()
+            if len(words)>=2 and words[-1] in allowed:names.append(m.group())
+        if has_amount:
+            for p in ("led by","backed by"):
+                for m in re.finditer(re.escape(p)+r"\s+("+pattern+r")",s,re.I):
+                    candidate=m.group(1).strip()
+                    if len(candidate.split())>=2:names.append(candidate)
+        return list(dict.fromkeys(names))
     if field=="founded_year":
         amt=re.compile(r"(?<![A-Za-z0-9])(?:US\$|USD\s*|\$)\s*\d[\d,.]*(?:\s*(?:mn|bn|k|m)|\s+(?:thousand|million|billion))?(?![A-Za-z0-9])",re.I)
         years=[int(m.group()) for m in re.finditer(r"(?<![A-Za-z0-9])(?:18|19|20)\d{2}(?![A-Za-z0-9])",s) if not any(x.start()<=m.start()<x.end() for x in amt.finditer(s))]
@@ -73,6 +89,20 @@ def values_for(field,s,domain):
                     if lo<=n<=hi:out.append(label);break
         return out
     if field=="funding_total":return _amounts(s)
+    if field=="investors":
+        names=[];x=s
+        for phrase in (company,domain,*PHRASES[field]):x=re.sub(re.escape(phrase)," ",x,flags=re.I)
+        patt=r"(?<![A-Za-z0-9])(?:[A-Z][a-z]+(?:[-'][A-Z][a-z]+)?)(?:\s+[A-Z][a-z]+(?:[-'][A-Z][a-z]+)?)*(?![A-Za-z0-9])"
+        allowed={"Ventures","Capital","Partners","Fund","Investments","Holdings","Equity"}
+        for m in re.finditer(patt,x):
+            words=m.group().split()
+            if len(words)>=2 and words[-1] in allowed:names.append(m.group())
+        if _amounts(s):
+            for phrase in ("led by","backed by"):
+                for m in re.finditer(re.escape(phrase)+r"\s+("+patt+r")",s,re.I):
+                    name=m.group(1)
+                    if len(name.split())>=2:names.append(name)
+        return list(dict.fromkeys(names))
     if field=="hq_city":
         out=[]
         for p in PHRASES[field]:
@@ -186,8 +216,20 @@ def page_metadata(page,domain):
     url_host=urlsplit(page.get("url","" )).hostname or ""
     try:url_host=norm_host(url_host)
     except Exception:pass
+    page_host=norm_host(url_host)
+    registrant=headers.get("Registrant")
+    try:registrant=norm_host(registrant) if registrant else page_host
+    except Exception:registrant=page_host
+    canonical=headers.get("Canonical")
+    first_published=headers.get("First-Published-By")
+    try:first_published=norm_host(first_published) if first_published else None
+    except Exception:first_published=None
+    try:canonical_host=norm_host(urlsplit(canonical).hostname or "") if canonical else None
+    except Exception:canonical_host=None
     kind=headers.get("Kind")
     if kind not in AUTHORITY:kind="own" if url_host==domain else "aggregator"
+    lookalike=(kind=="own" and registrant!=page_host)
+    if kind=="own" and registrant!=domain:kind="aggregator"
     published=None
     if headers.get("Published"):
         try:
@@ -200,7 +242,8 @@ def page_metadata(page,domain):
         try:true_from=datetime.strptime(effective,"%Y-%m-%d").date().isoformat()
         except Exception:true_from=None
     if true_from is None and published:true_from=datetime.fromisoformat(published).astimezone(timezone.utc).date().isoformat()
-    return {"kind":kind,"published_at":published,"true_from":true_from,"text":"\n".join(lines[i:]) if headers else text}
+    origin=first_published or (domain if lookalike else registrant)
+    return {"kind":kind,"published_at":published,"true_from":true_from,"text":"\n".join(lines[i:]) if headers else text,"registrant":registrant,"canonical":canonical,"canonical_host":canonical_host,"first_published_by":first_published,"lookalike":lookalike,"origin":origin}
 
 def norm_host(host):
     x=host.strip().lower().removesuffix(".")
@@ -211,7 +254,7 @@ def ranked_candidates(domain,field,pages,retrieved_at):
     for page in pages:
         meta=page_metadata(page,domain)
         for value,excerpt in supported(domain,field,meta["text"]):
-            candidates.append({"value":int(value) if field in ("founded_year","funding_total") else value.strip(),"url":page["url"],"excerpt":excerpt,"provider":page.get("provider","nimble"),"kind":page.get("kind") or meta["kind"],"published_at":page.get("published_at") or meta["published_at"],"true_from":page.get("true_from") or meta["true_from"],"learned_at":page.get("learned_at") or retrieved_at,"retrieved_at":retrieved_at,"selected":False})
+            candidates.append({"value":int(value) if field in ("founded_year","funding_total") else value.strip(),"url":page["url"],"excerpt":excerpt,"provider":page.get("provider","nimble"),"kind":page.get("kind") or meta["kind"],"published_at":page.get("published_at") or meta["published_at"],"true_from":page.get("true_from") if page.get("true_from") is not None else meta["true_from"],"origin":page.get("origin") or meta["origin"],"learned_at":page.get("learned_at") or retrieved_at,"retrieved_at":retrieved_at,"selected":False})
     def valkey(v):return (0,v) if isinstance(v,int) else (1,str(v).strip())
     from datetime import timezone
     def recency(c):
@@ -270,6 +313,14 @@ async def build_dossier(domain,retrieved_at=None):
             if res is not None:break
             await asyncio.sleep(1.05)
         if res is not None:evidence.extend(_pages(res,"nimble"))
+    if extract and evidence:
+        present={p.get("url") for p in evidence};canonicals=[]
+        for p in evidence:
+            canonical=page_metadata(p,domain).get("canonical")
+            if canonical and canonical!=p.get("url") and canonical not in present:canonicals.append(canonical)
+        for url in list(dict.fromkeys(canonicals))[:max(0,80-spend)]:
+            original=await call(extract,urls=[url],provider="nimble",_cost=1)
+            if original is not None:evidence.extend(_pages(original,"nimble"));present.add(url)
     # Make at most one six-field research run when the initial exact-domain
     # search yields no supported field at all. Its citation pages are gathered.
     have_supported={f for f in FIELDS if any(supported(domain,f,p.get("text","")) for p in evidence)}
