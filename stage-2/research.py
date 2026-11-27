@@ -267,7 +267,7 @@ async def build_dossier(domain,retrieved_at=None):
     # Make at most one six-field research run when the initial exact-domain
     # search yields no supported field at all. Its citation pages are gathered.
     have_supported={f for f in FIELDS if any(supported(domain,f,p.get("text","")) for p in evidence)}
-    if research and not have_supported and spend+25<=80:
+    if research and len(have_supported)<len(FIELDS) and spend+25<=80:
         fields_schema={"legal_name":{"type":"string"},"hq_city":{"type":"string"},"ceo":{"type":"string"},"founded_year":{"type":"integer"},"headcount_range":{"type":"string"},"funding_total":{"type":"integer"}}
         query=f"Research {domain}. Identify legal_name, hq_city, ceo, founded_year, headcount_range and funding_total. Provide cited claims for supported values."
         res=await call(research,query=query,provider="nimble",output_schema={"type":"object","properties":fields_schema},timeout=300,_cost=25)
@@ -281,8 +281,11 @@ async def build_dossier(domain,retrieved_at=None):
             if extract and cite_urls:
                 extracted=await call(extract,urls=cite_urls,provider="nimble",_cost=len(cite_urls))
                 if extracted is not None:evidence.extend(_pages(extracted,"nimble"))
-    # The second search is not needed when exact-domain search or its research
-    # citations yielded evidence; gather their pages once with the remaining budget.
+    # Use another company-naming query only when the exact-domain results are
+    # structurally weak, to avoid buying redundant evidence.
+    if search and spend+5<=80 and not any("registered" in p.get("text","").lower() or "headcount" in p.get("text","").lower() for p in evidence):
+        extra=await call(search,query=f"{_company_name(domain)} company legal name headquarters CEO staff funding",provider="nimble",search_depth="fast",max_results=10,_cost=5)
+        if extra is not None:evidence.extend(_pages(extra,"nimble"))
     # Resolve returned URLs to full text; browser rendering returns the required
     # user-visible page text before any controls are activated.
     urls=list(dict.fromkeys(p["url"] for p in evidence if p.get("url")))
