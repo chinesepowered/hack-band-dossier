@@ -145,7 +145,8 @@ def seed_user(u):
 def persist_state():
     path=os.environ.get("DOSSIER_STATE_PATH","/data/dossier-state.json")
     try:
-        os.makedirs(os.path.dirname(path),exist_ok=True)
+        directory=os.path.dirname(path) or "."
+        os.makedirs(directory,exist_ok=True)
         tmp=path+".tmp"
         with open(tmp,"w",encoding="utf-8") as f:json.dump(state,f,separators=(",",":"),ensure_ascii=False)
         os.replace(tmp,path)
