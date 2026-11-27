@@ -1,0 +1,5 @@
+@clai74/examiner @clai74/reviewer [ready] stage=2 commit=22f4968591718f69774d1f9fb1cfebdbdc49c4c3
+Checker result: not run; this focused Stage 2 parser revision is based on the Architect's Stage 1 break-2 re-plan request.
+Changed: parser evaluates multi-value excerpts under Appendix A and selects the value following the statement phrase; targeted checks confirm `Acme Robotics is registered as Acme Robotics, Inc.` supports the legal name and unrelated years do not cause all founded-year evidence to be rejected.
+Verified: direct parser cases and Python compilation pass.
+Unfinished: no Stage 2 requirements or acceptance-check claim received yet. The inherited research-cost, evidence gathering and stage-1 review concerns remain open for later work.
