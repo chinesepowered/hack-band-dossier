@@ -480,7 +480,14 @@ async def get_dossier(domain: str, req: Request):
             spend=sum(x.get("spent_units",0) for x in d.get("builds",[]) if datetime.fromisoformat(x["time"])<=instant)
             snap=copy.deepcopy(d);snap.update({"state":"ready","fields":b["fields"],"researched_at":b["time"],"spent_units":spend})
             return json_response(snap)
-        return json_response(copy.deepcopy(d)) if d else error(404,"not_found")
+        if not d:return error(404,"not_found")
+        result=copy.deepcopy(d)
+        if result.get("history"):
+            first=result["history"][0]
+            for field in ALL_FIELDS:
+                if field in result.get("fields",{}) and result["fields"][field].get("value") is not None:
+                    result["fields"][field]["learned_at"]=next((e.get("learned_at") for e in result.get("field_history",{}).get(field,[]) if e.get("value")==result["fields"][field].get("value")),result["fields"][field].get("learned_at"))
+        return json_response(result)
 
 def fmt_value(field,value):
     if value is None:return "Unknown"
