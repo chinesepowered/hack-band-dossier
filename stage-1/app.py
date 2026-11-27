@@ -1,4 +1,5 @@
 import asyncio, copy, hashlib, json, os, re, secrets, threading, uuid, logging
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from typing import Any
 
@@ -7,6 +8,7 @@ from fastapi.responses import JSONResponse, Response
 from research import build_dossier
 
 app = FastAPI()
+build_pool=ThreadPoolExecutor(max_workers=50)
 FIELDS = ("legal_name", "hq_city", "ceo", "founded_year", "headcount_range", "funding_total")
 RANGES = [(1,10),(11,50),(51,200),(201,500),(501,1000),(1001,5000),(5001,10000)]
 lock = threading.RLock()
@@ -160,9 +162,9 @@ async def start_build(domain, dossier_id):
                 if generation==state.get("generation",0) and d and d["dossier_id"]==dossier_id:
                     d["state"]="failed"
                     d["build_error"]=repr(exc)
-    # Schedule the asynchronous build directly in the active ASGI loop.
-    task=asyncio.create_task(run_async())
-    task.add_done_callback(lambda t: logging.error("build task failed: %r",t.exception()) if t.exception() else None)
+    # Run the whole build independently of the ASGI loop so synchronous WebRouter
+    # calls cannot block request handling.
+    build_pool.submit(lambda: asyncio.run(run_async()))
     logging.info("created build task %r for %s",task,domain)
 
 def idem_key(req): return req.headers.get("idempotency-key")
