@@ -57,11 +57,20 @@ def values_for(field,s,domain):
         return years
     if field=="headcount_range":
         out=[]
-        for m in re.finditer(r"(?<![A-Za-z0-9,.])(?:\d{1,3}(?:,\d{3})+|\d+)(?![A-Za-z0-9,.])",s):
-            n=int(m.group().replace(",",""))
-            ranges=RANGES+[(10001,10**30,"10001+")]
-            for lo,hi,label in ranges:
-                if lo<=n<=hi:out.append(label);break
+        for phrase in PHRASES[field]:
+            for p in re.finditer(re.escape(phrase),s,re.I):
+                if phrase=="headcount":
+                    nmatch=re.search(r"\bof\s+(\d[\d,]*)",s[p.end():],re.I)
+                else:nmatch=None
+                if nmatch:
+                    n=int(nmatch.group(1).replace(",",""));ranges=list(RANGES)+[(10001,10**30,"10001+")]
+                    for lo,hi,label in ranges:
+                        if lo<=n<=hi:out.append(label);break
+                m=re.search(r"(?<![A-Za-z0-9,.])(?:\d{1,3}(?:,\d{3})+|\d+)(?![A-Za-z0-9,.])",s[p.end():])
+                if not m:continue
+                n=int(m.group().replace(",",""));ranges=list(RANGES)+[(10001,10**30,"10001+")]
+                for lo,hi,label in ranges:
+                    if lo<=n<=hi:out.append(label);break
         return out
     if field=="funding_total":return _amounts(s)
     if field=="hq_city":
