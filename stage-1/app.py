@@ -210,7 +210,13 @@ async def create_dossier(req: Request):
             d={"dossier_id":fresh_id("d"),"domain":domain,"state":"building","researched_at":None,"spent_units":0,"fields":empty_fields()}
             state["dossiers"][domain]=d; result={"dossier_id":d["dossier_id"],"domain":domain,"state":"building"}; code=202
         save_idem(uid,key,sig,result)
-    if code==202: await start_build(domain,result["dossier_id"])
+    if code==202:
+        try: await start_build(domain,result["dossier_id"])
+        except Exception as exc:
+            with lock:
+                state["dossiers"][domain]["state"]="failed"
+                remove_idem(uid,key)
+            logging.exception("failed to schedule build")
     return json_response(result,code)
 
 @app.get("/dossiers/{domain}")
