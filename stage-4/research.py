@@ -349,16 +349,15 @@ async def build_dossier(domain,retrieved_at=None,budget_cap=None):
             res=await call(search,query=domain,provider="nimble",search_depth="lite",max_results=10,_cost=1)
             if res is not None:break
             await asyncio.sleep(1.05)
-        if res is None:
-            for provider in ("tavily",):
-                res=await call(search,query=domain,provider=provider,search_depth="fast",max_results=10,_cost=16)
-                if res is not None:evidence.extend(_pages(res,provider));break
+        exact_answered=res is not None
         if res is not None:evidence.extend(_pages(res,"nimble"))
         nimble_pages=_pages(res,"nimble") if res is not None else []
         if not nimble_pages and search and spend+16<=80:
             # Nimble answered the mandatory exact-domain query but offered no
-            # results. Tavily may supplement evidence; absence remains optional.
-            tavily=await call(search,query=domain,provider="tavily",search_depth="fast",max_results=10,_cost=16)
+            # results. Tavily may supplement evidence, but its query must remain
+            # company-naming and distinct from the mandatory exact-domain query.
+            fallback_query=f"{_company_name(domain)} company profile leadership legal entity staff funding"
+            tavily=await call(search,query=fallback_query,provider="tavily",search_depth="fast",max_results=10,_cost=16)
             if tavily is not None:evidence.extend(_pages(tavily,"tavily"))
     if extract and evidence:
         present={p.get("url") for p in evidence};canonicals=[]
