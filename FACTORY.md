@@ -194,9 +194,13 @@ escalation accepts it on fewer graders.
 
 ## After the judged run
 
-The judged run used factory commit `defe350` unchanged. It showed three more weaknesses, fixed afterwards (in the
-factory's repository after that commit; none ran in the judged run):
+The judged run used factory commit `defe350` unchanged. It showed six weaknesses, each fixed afterwards in the
+factory's repository (none of these fixes ran in the judged run):
 
+- **A watch with a short memory.** Nap Guard's watch read only the newest 100 room messages. Once stage 1's acceptance
+  had scrolled out of them, it took stage 1 for open and nudged the Builder every minute about commits from hours
+  before, until we stopped it at 20:02. The watch now takes the accepted stages from Nap Guard's own state, and only
+  the open stage can have a late handoff.
 - **A hang with no evidence.** The Builder's first service hung under test, and each check ran to its cap and said
   only that it ran out of time: the harness writes its log when a suite finishes. `onsen-check` now keeps the
   service's CPU use and last log lines from just before the cap and prints them, and the Builder's mandate says to
@@ -212,6 +216,9 @@ factory's repository after that commit; none ran in the judged run):
   at 19:30). The linter's once-per-stage seal rule, added after Run T, refused the second `[seal]` message, so the
   room shows the first hash while the published stage-4 exam hashes to the second. The rule now allows one seal
   message per hash.
+- **Reveals the room never saw.** The Examiner's mandate sends `[reveal]` to the Architect and Nap Guard, and the
+  linter let only five tags reach Nap Guard, so all four reveals were refused: the exams are published in `exams/`
+  with their `SEAL.md`, but the room doesn't announce them. The linter now lets `[reveal]` through.
 
 ## What we tried that failed
 
