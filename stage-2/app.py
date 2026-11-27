@@ -192,13 +192,14 @@ async def start_build(domain, dossier_id):
     def run_sync():
         try:
             logging.info("build worker started for %s",domain)
-            fields, spent, succeeded, pages=asyncio.run(build_dossier(domain))
+            fields, spent, succeeded, pages=asyncio.run(build_dossier(domain,started))
             with lock:
                 d=state["dossiers"].get(domain)
                 if generation != state.get("generation",0) or not d or d["dossier_id"]!=dossier_id: return
                 d["spent_units"]+=spent
                 if succeeded:
                     d.update({"fields":fields,"state":"ready","researched_at":started,"served_pages":pages})
+                    d.setdefault("history",[]).append({"researched_at":started,"fields":copy.deepcopy(fields),"spent_units":d["spent_units"]})
                 else: d["state"]="failed"
         except Exception as exc:
             logging.exception("background build failed")
@@ -323,6 +324,16 @@ async def evidence_screen(domain:str,req:Request):
         if not html:html=f'<div class="empty" data-testid="evidence-empty-{f}">No supporting candidates.</div>'
         sections.append(f'<section class="card" data-testid="evidence-{f}"><h2>{esc(f.replace("_"," ").title())}</h2>{html}</section>')
     return layout("Evidence · "+domain,f'<a href="/dossiers/{esc(domain)}">← Back to dossier</a><h1>Evidence for {esc(domain)}</h1><div class="grid">{"".join(sections)}</div>',uid)
+
+@app.get("/dossiers/{domain}/history")
+async def history(domain:str,req:Request):
+    if not auth(req):return error(401,"unauthenticated")
+    try:domain=norm_domain(domain)
+    except Exception:return error(422,"validation_failed")
+    with lock:
+        d=state["dossiers"].get(domain)
+        if not d:return error(404,"not_found")
+        return json_response({"history":d.get("history",[])})
 
 @app.get("/contested",response_class=HTMLResponse)
 async def contested_screen(req:Request):

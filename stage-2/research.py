@@ -144,9 +144,11 @@ def supported(domain, field, text):
             if post and len(set(post))==1:result.append((post[0],normalized))
         elif field=="founded_year" and vals:
             statement_hits=[m for p in PHRASES[field] for m in re.finditer(re.escape(p),normalized,re.I)]
+            chosen=[]
             for hit in statement_hits:
                 post=[v for v in vals if (idx:=normalized.lower().find(str(v),hit.end()))>=0 and idx-hit.end()<40]
-                if post and len(set(post))==1:result.append((str(post[0]),normalized));break
+                if post:chosen.extend(post)
+            if chosen:result.append((str(chosen[0]),normalized))
     return result
 
 def _field_empty():return {f:{"value":None,"status":"unknown","citations":[]} for f in FIELDS}
@@ -189,7 +191,7 @@ def ranked_candidates(domain,field,pages,retrieved_at):
     if candidates:candidates[0]["selected"]=True
     return candidates
 
-async def build_dossier(domain):
+async def build_dossier(domain,retrieved_at=None):
     """Research only through WebRouter; best-effort and strictly bounded to 80 units."""
     try:
         from web_router import WebRouter
@@ -243,7 +245,7 @@ async def build_dossier(domain):
         # Search responses sometimes expose a body only in their description/snippet.
         # Keep every text field verbatim as served; later extract calls gather full text.
     # Research is optional and costs 25 units; search/extract evidence is prioritized.
-    if research and spend+25<=80 and len(evidence)<10:
+    if research and spend+25<=80:
         fields_schema={"legal_name":{"type":"string"},"hq_city":{"type":"string"},"ceo":{"type":"string"},"founded_year":{"type":"integer"},"headcount_range":{"type":"string"},"funding_total":{"type":"integer"}}
         query=f"Research {domain}. Identify legal_name, hq_city, ceo, founded_year, headcount_range and funding_total. Provide cited claims for supported values."
         res=await call(research,query=query,provider="nimble",output_schema={"type":"object","properties":fields_schema},timeout=300,_cost=25)
@@ -267,8 +269,9 @@ async def build_dossier(domain):
             res=await call(extract,urls=urls,provider="nimble",_cost=len(urls))
             if res is not None:evidence.extend(_pages(res,"nimble"))
     fields=_field_empty()
+    retrieved_at=retrieved_at or datetime.now(timezone.utc).isoformat()
     for f in FIELDS:
-        candidates=ranked_candidates(domain,f,evidence,datetime.now(timezone.utc).isoformat())
+        candidates=ranked_candidates(domain,f,evidence,retrieved_at)
         # Read every page cited by research even if the claim itself is unsupported;
         # only the page's own prose can yield a candidate.
         for c in claims:
