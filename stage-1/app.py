@@ -143,7 +143,9 @@ async def start_build(domain, dossier_id):
         generation=state.get("generation",0)
     def run_sync():
         try:
+            logging.info("run_sync started for %s",domain)
             result=run_background_test(domain)
+            logging.info("run_sync result %r",type(result))
             if isinstance(result,Exception):raise result
             fields, spent, succeeded=result
             with lock:
