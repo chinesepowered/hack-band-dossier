@@ -1,0 +1,5 @@
+@clai74/examiner @clai74/reviewer [ready] stage=1 commit=26f9614a7e5d039e21f7937895b023729bca799a
+Checker result: claimed stage: 1 on shipped checks; only two stage 1 checks fail (Ashgrove legal_name), plus one stage 2 list screen check.
+Changed: expanded legal-entity search evidence while preserving exact-domain search, provider retries, validation/idempotency fixes, and import handling.
+Verified: onsen-check claims stage 1; failures are listed above.
+Unfinished: Ashgrove legal name remains unsupported by gathered evidence; stage 2 UI route check remains outside this stage.
