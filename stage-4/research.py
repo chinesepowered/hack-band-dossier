@@ -91,21 +91,23 @@ def values_for(field,s,domain):
                 for lo,hi,label in ranges:
                     if lo<=n<=hi:out.append(label);break
         return out
-    if field=="funding_total":return _amounts(s)
     if field=="investors":
-        names=[];x=s
-        for phrase in (company,domain,*PHRASES[field]):x=re.sub(re.escape(phrase)," ",x,flags=re.I)
+        if not any(_words_match(s,p) for p in PHRASES[field]):return []
+        names=[];rest=s
+        rest=re.sub(re.escape(domain)," ",rest,flags=re.I);rest=re.sub(re.escape(company)," ",rest,count=1,flags=re.I)
+        for p in PHRASES[field]:
+            if p not in ("led by","backed by"):rest=re.sub(re.escape(p)," ",rest,flags=re.I)
         patt=r"(?<![A-Za-z0-9])(?:[A-Z][a-z]+(?:[-'][A-Z][a-z]+)?)(?:\s+[A-Z][a-z]+(?:[-'][A-Z][a-z]+)?)*(?![A-Za-z0-9])"
         allowed={"Ventures","Capital","Partners","Fund","Investments","Holdings","Equity"}
-        for m in re.finditer(patt,x):
+        for m in re.finditer(patt,rest):
             words=m.group().split()
             if len(words)>=2 and words[-1] in allowed:names.append(m.group())
         if _amounts(s):
             for phrase in ("led by","backed by"):
                 for m in re.finditer(re.escape(phrase)+r"\s+("+patt+r")",s,re.I):
-                    name=m.group(1)
-                    if len(name.split())>=2:names.append(name)
+                    if len(m.group(1).split())>=2:names.append(m.group(1))
         return list(dict.fromkeys(names))
+    if field=="funding_total":return _amounts(s)
     if field=="hq_city":
         out=[]
         for p in PHRASES[field]:
