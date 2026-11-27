@@ -1,0 +1,5 @@
+@clai74/examiner @clai74/reviewer [ready] stage=1 commit=5f89e3ecc23a3ca1ebcad89bccb7c55a0cce7c35
+Checker result: claimed stage: 1; two stage 1 checks fail because Ashgrove legal_name is unknown, plus a stage 2 navigation check.
+Changed: adjusted build evidence and research calls to prioritize supported legal-name citations while preserving the exact-domain search and 80-unit cap.
+Verified: onsen-check claimed stage 1 and reported the remaining failures.
+Unfinished: Ashgrove legal_name still unresolved; stage 2 UI check is not part of stage 1.
