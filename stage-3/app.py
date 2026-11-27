@@ -62,7 +62,7 @@ def auth(req):
 def empty_fields(): return {f:{"value":None,"status":"unknown","citations":[]} for f in FIELDS}
 
 def _executive_candidates(domain,pages,retrieved):
-    from research import page_metadata, _sentences, prose, _company_name, _words_match, NEG
+    from research import page_metadata, _sentences, prose, _company_name, _words_match, NEG, PHRASES
     out=[]; company=_company_name(domain)
     for page in pages:
         meta=page_metadata(page,domain)
@@ -73,11 +73,13 @@ def _executive_candidates(domain,pages,retrieved):
                 prose_sentence=sentence
                 for phrase in phrases:
                     # Skip incomplete title-only statements lacking a person name.
-                    if re.search(re.escape(phrase)+r"\s+([A-Z][a-z]+\s+){1,2}[A-Z][a-z]+",sentence,re.I):break
+                    if re.search(r"(?:[A-Z][a-z]+\s+){1,2}(?:"+re.escape(phrase)+r")",sentence,re.I) or re.search(re.escape(phrase)+r"\s+(?:of\s+)?[A-Z][a-z]+(?:\s+[A-Z][a-z]+)",sentence,re.I):break
                 else:continue
                 x=re.sub(re.escape(company)," ",sentence,flags=re.I)
                 x=re.sub(re.escape(domain)," ",x,flags=re.I)
                 for phrase in phrases:x=re.sub(re.escape(phrase)," ",x,flags=re.I)
+                for other in PHRASES["ceo"]:
+                    if other not in phrases:x=re.sub(re.escape(other)," ",x,flags=re.I)
                 x=re.sub(r"\b(?:CEO|chief executive officer|chief executive)\b", " ", x, flags=re.I)
                 m=re.search(r"(?<![A-Za-z0-9])(?:[A-Z][a-z]+(?:[-'][A-Z][a-z]+)?\s+){1,2}[A-Z][a-z]+(?:[-'][A-Z][a-z]+)?(?![A-Za-z0-9])",x)
                 if not m:continue
@@ -445,7 +447,9 @@ async def create_dossier(req: Request):
         if d: result={"dossier_id":d["dossier_id"],"domain":domain,"state":d["state"]}; code=200
         else:
             d={"dossier_id":fresh_id("d"),"domain":domain,"state":"building","researched_at":None,"spent_units":0,"fields":empty_fields()}
-            for f in FIELDS:d["fields"][f]["candidates"]=[]
+            for f in FIELDS:d["fields"][f].update({"candidates":[],"true_from":None,"learned_at":None})
+            d["fields"]["executives"]={"value":None,"status":"unknown","true_from":None,"learned_at":None,"citations":[],"candidates":[]}
+            d["builds"]=[];d["field_history"]={f:[] for f in ALL_FIELDS}
             state["dossiers"][domain]=d; result={"dossier_id":d["dossier_id"],"domain":domain,"state":"building"}; code=202
         save_idem(uid,key,sig,result)
     if code==202:
@@ -660,7 +664,6 @@ async def export_state():
             if d["state"]=="building":d["state"]="ready" if d["researched_at"] else "failed"
         snap["clock"]=state["clock"]
         if isinstance(snap.get("idem"),dict):snap["idem"]=[{"uid":k[0],"key":k[1],**v} for k,v in snap["idem"].items()]
-        snap["idem"]=[{"uid":k[0],"key":k[1],**v} for k,v in snap["idem"].items()]
     return json_response({"track":"dossier","format_version":1,"state":snap})
 
 @app.post("/_test/import")
