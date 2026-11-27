@@ -356,7 +356,7 @@ def _pages(obj,provider):
             if url and isinstance(text,str):
                 p={"url":url,"text":text,"provider":provider}
                 meta=page_metadata(p,urlsplit(url).hostname or "")
-                p.update({"kind":meta["kind"],"published_at":meta["published_at"],"text":meta["text"]})
+                p.update({"kind":meta["kind"],"published_at":meta["published_at"],"true_from":meta["true_from"],"text":meta["text"]})
                 pages.append(p)
             for key in ("results","data","pages","items","citations","sources"): 
                 if isinstance(item.get(key),list):

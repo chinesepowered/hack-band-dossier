@@ -83,7 +83,7 @@ def _executive_candidates(domain,pages,retrieved):
                 if not m:continue
                 name=m.group().strip()
                 # Keep the original sentence as a verbatim, single-sentence citation.
-                out.append({"title":title,"value":name,"url":page["url"],"excerpt":" ".join(sentence.split()),"provider":page.get("provider","nimble"),"kind":page.get("kind") or meta["kind"],"published_at":page.get("published_at") or meta["published_at"],"true_from":page.get("true_from") or meta["true_from"],"learned_at":retrieved,"retrieved_at":retrieved,"selected":False})
+                out.append({"title":title,"value":name,"url":page["url"],"excerpt":" ".join(sentence.split()),"provider":page.get("provider","nimble"),"kind":page.get("kind") or meta["kind"],"published_at":page.get("published_at") or meta["published_at"],"true_from":page.get("true_from") if page.get("true_from") is not None else meta["true_from"],"learned_at":retrieved,"retrieved_at":retrieved,"selected":False})
     return out
 
 def _ranked(candidates):
@@ -676,6 +676,9 @@ async def import_state(req: Request):
         imported=copy.deepcopy(s)
         imported.setdefault("feed",[]);imported.setdefault("next_seq",len(imported["feed"])+1);imported.setdefault("build_seq",0)
         from research import ranked_candidates
+        if isinstance(imported.get("idem"),dict):
+            imported["idem"]=[{"uid":k[0],"key":k[1],**v} for k,v in imported["idem"].items()]
+        if not isinstance(imported.get("idem"),list):raise ValueError()
         if not isinstance(imported["clock"],(str,type(None))):raise ValueError()
         idem={}
         for it in imported["idem"]:
@@ -699,7 +702,11 @@ async def import_state(req: Request):
                             c.setdefault("true_from",None);c.setdefault("learned_at",c.get("retrieved_at") or learned)
                     d["fields"].setdefault("executives",{"value":None,"status":"unknown","true_from":None,"learned_at":None,"citations":[],"candidates":[]})
                     for c in d["fields"].get("executives",{}).get("candidates",[]):c.setdefault("true_from",None);c.setdefault("learned_at",learned)
-                    d["builds"]=[{"order":1,"time":learned,"outcome":"ready","spent_units":d.get("spent_units",0),"pages":pages,"fields":copy.deepcopy(d["fields"])}]
+                d["builds"]=[{"order":1,"time":learned,"outcome":"ready","spent_units":d.get("spent_units",0),"pages":pages,"fields":copy.deepcopy(d["fields"])}]
+                d["field_history"]={f:[] for f in ALL_FIELDS}
+                for f in ALL_FIELDS:
+                    x=d["fields"].get(f,{"value":None,"true_from":None,"learned_at":None,"citations":[]})
+                    if x.get("value") is not None:d["field_history"][f]=[{"value":x["value"],"true_from":x.get("true_from"),"learned_at":x.get("learned_at") or learned,"citations":x.get("citations",[]),"type":"initial"}]
                     imported["build_seq"]=max(imported["build_seq"],1)
                 else:d["builds"]=[]
             d.setdefault("field_history",{f:[] for f in ALL_FIELDS})
