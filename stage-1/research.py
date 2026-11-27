@@ -109,7 +109,7 @@ async def build_dossier(domain):
         try:
             r=await asyncio.wait_for(asyncio.to_thread(fn,*args,**kwargs),timeout=max(30,300-(time.monotonic()-start)))
             router.log_spend()
-        if not _provider_error(r):successful+=1
+            if not _provider_error(r):successful+=1
             else:return None
             return r
         except Exception:return None
