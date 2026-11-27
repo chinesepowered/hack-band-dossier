@@ -175,9 +175,9 @@ def dated_page_candidates(domain,pages,retrieved_at):
     data["executives"]=_ranked(_executive_candidates(domain,pages,retrieved_at))
     return data
 
-def history_value(field):
-    if field not in ALL_FIELDS:return {"value":None,"true_from":None,"learned_at":None,"citations":[]}
-    x=field
+def history_value(field_obj):
+    if not isinstance(field_obj,dict):return {"value":None,"true_from":None,"learned_at":None,"citations":[]}
+    x=field_obj
     return {k:x.get(k) for k in ("value","true_from","learned_at","citations")}
 
 def record_build_transition(d,old_fields,new_fields,build_time,first_ready=False):

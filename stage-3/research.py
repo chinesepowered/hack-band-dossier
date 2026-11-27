@@ -196,7 +196,9 @@ def page_metadata(page,domain):
         except Exception:pass
     effective=headers.get("Effective")
     true_from=None
-    if effective and re.fullmatch(r"\d{4}-\d{2}-\d{2}",effective):true_from=effective
+    if effective and re.fullmatch(r"\d{4}-\d{2}-\d{2}",effective):
+        try:true_from=datetime.strptime(effective,"%Y-%m-%d").date().isoformat()
+        except Exception:true_from=None
     if true_from is None and published:true_from=datetime.fromisoformat(published).astimezone(timezone.utc).date().isoformat()
     return {"kind":kind,"published_at":published,"true_from":true_from,"text":"\n".join(lines[i:]) if headers else text}
 
