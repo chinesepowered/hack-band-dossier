@@ -162,9 +162,8 @@ async def start_build(domain, dossier_id):
                 if generation==state.get("generation",0) and d and d["dossier_id"]==dossier_id:
                     d["state"]="failed"
                     d["build_error"]=repr(exc)
-    # Run provider calls on the loop's executor; HTTP request processing stays responsive.
-    asyncio.create_task(run_async())
-    logging.info("created build task %r for %s",task,domain)
+    # Each build has a private loop and stays independent from request processing.
+    build_pool.submit(lambda: asyncio.run(run_async()))
 
 def idem_key(req): return req.headers.get("idempotency-key")
 
