@@ -181,7 +181,7 @@ async def build_dossier(domain):
     # Search result snippets are partial. Resolve every returned URL through Nimble
     # extract, then run a targeted research request with the remaining budget.
     urls=list(dict.fromkeys(p["url"] for p in evidence if p.get("url")))
-    if research and spend+25<=80:
+    if research and spend+25<=80 and any("registered" in p.get("text","").lower() or "legal name" in p.get("text","").lower() for p in evidence):
         fields_schema={"legal_name":{"type":"string"}}
         query=f"Research {domain}. Identify the legal_name and cite the page and prose sentence that explicitly says it."
         res=await call(research,query=query,provider="nimble",output_schema={"type":"object","properties":fields_schema},timeout=300,_cost=25)
