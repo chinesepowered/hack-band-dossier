@@ -148,7 +148,9 @@ def persist_state():
         directory=os.path.dirname(path) or "."
         os.makedirs(directory,exist_ok=True)
         tmp=path+".tmp"
-        with open(tmp,"w",encoding="utf-8") as f:json.dump(state,f,separators=(",",":"),ensure_ascii=False)
+        serial=copy.deepcopy(state)
+        if isinstance(serial.get("idem"),dict):serial["idem"]=[{"uid":k[0],"key":k[1],**v} for k,v in serial["idem"].items()]
+        with open(tmp,"w",encoding="utf-8") as f:json.dump(serial,f,separators=(",",":"),ensure_ascii=False)
         os.replace(tmp,path)
     except Exception:logging.exception("state persistence failed")
 
@@ -189,7 +191,7 @@ def record_build_transition(d,old_fields,new_fields,build_time,first_ready=False
             if after.get("value") is not None:hist[field].append({**history_value(after),"type":"initial"})
             continue
         if before.get("value")==after.get("value"):continue
-        initial=not d.get("builds") or not hist[field]
+        initial=not d.get("builds")
         typ="initial" if initial else "change"
         if field=="executives" and before.get("value") and after.get("value"):
             old={m["title"]:m["name"] for m in before["value"]};new={m["title"]:m["name"] for m in after["value"]}
@@ -215,16 +217,18 @@ def selected_at_true_at(domain,field,builds,true_at,as_of_build_order=None):
         if b.get("outcome")!="ready" or as_of_build_order is not None and b.get("order",0)>as_of_build_order:continue
         pages={p.get("url"):p for p in b.get("pages",[])}
         candidates=b.get("fields",{}).get(field,{}).get("candidates",[])
-        for url,page in pages.items():
+        urls=set(pages)|{c.get("url") for c in candidates if c.get("url")}
+        for url in urls:
+            page=pages.get(url,{})
             group=[c for c in candidates if c.get("url")==url]
             meta=page
             date=meta.get("true_from")
-            if date is None:continue
+            if date is None and group:date=group[0].get("true_from")
             versions.append({"order":b.get("order",0),"date":date,"url":url,"candidates":group})
     versions.sort(key=lambda v:(v["order"],v["url"]))
     active=[]
     for i,v in enumerate(versions):
-        if v["date"]>true_at:continue
+        if v["date"] is None or v["date"]>true_at:continue
         end=None
         for later in versions[i+1:]:
             if later["url"]!=v["url"]:continue
