@@ -108,7 +108,6 @@ async def build_dossier(domain):
         spend+=cost
         try:
             r=await asyncio.wait_for(asyncio.to_thread(fn,*args,**kwargs),timeout=max(30,300-(time.monotonic()-start)))
-            router.log_spend()
             if not _provider_error(r):successful+=1
             else:return None
             return r
@@ -122,8 +121,8 @@ async def build_dossier(domain):
         if res is not None: evidence.extend(_pages(res,"nimble"))
     # One Nimble research request provides candidate claims; it is retained only when cited support agrees.
     if research and spend+25<=80:
-        fields_schema={f:{"type":["string","integer","null"]} for f in FIELDS}
-        query=f"Research {domain}: determine the company's legal_name, hq_city, ceo, founded_year, headcount_range, and funding_total."
+        fields_schema={f:{"type":"string" if f not in ("founded_year","funding_total") else "integer"} for f in FIELDS}
+        query=f"Research {domain} and return the six requested facts using each property name: legal_name, hq_city, ceo, founded_year, headcount_range, funding_total."
         res=await call(research,query=query,provider="nimble",output_schema={"type":"object","properties":fields_schema},timeout=300,_cost=25)
         if res is not None: claims.extend(_claims(res)); evidence.extend(_pages(res,"nimble"))
     # Gather supporting evidence using a company-name query in addition to the required domain query.
@@ -159,6 +158,10 @@ async def build_dossier(domain):
                 if v==value and cit not in cites:cites.append(cit)
             parsed=int(value) if f in ("founded_year","funding_total") else value
             fields[f]={"value":parsed,"status":"known","citations":cites}
+    try:
+        logs=router.log_spend()
+        if isinstance(logs,(int,float)):spend=max(spend,int(round(logs*1000)))
+    except Exception:pass
     return fields,spend,successful>0
 
 def _provider_error(obj):
