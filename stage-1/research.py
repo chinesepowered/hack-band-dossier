@@ -120,7 +120,7 @@ async def build_dossier(domain):
         if spend+cost>80:return None
         spend+=cost
         try:
-            r=await asyncio.wait_for(asyncio.to_thread(fn,*args,**kwargs),timeout=max(30,300-(time.monotonic()-start)))
+            r=await asyncio.wait_for(asyncio.get_running_loop().run_in_executor(None,lambda:fn(*args,**kwargs)),timeout=max(30,300-(time.monotonic()-start)))
             if not _provider_error(r):successful+=1
             else:return None
             return r
