@@ -99,7 +99,7 @@ async def build_dossier(domain):
     except Exception:return _field_empty(),0,False
     start=time.monotonic(); spend=0; successful=0; evidence=[]; claims=[]
     try:
-        router=WebRouter()
+        router=WebRouter("nimble")
     except Exception:return _field_empty(),0,False
     async def call(fn,*args,**kwargs):
         nonlocal spend,successful
@@ -114,18 +114,19 @@ async def build_dossier(domain):
         except Exception:return None
     # Establish the required one successful exact-domain search, with full pages preferred.
     search=getattr(router,"search",None)
+    research=getattr(router,"research",None)
+    extract=getattr(router,"extract",None)
     if search:
         res=await call(search,query=domain,provider="nimble",search_depth="deep",max_results=5,_cost=15)
         if res is not None: evidence.extend(_pages(res,"nimble"))
     # One Nimble research request provides candidate claims; it is retained only when cited support agrees.
-    research=getattr(router,"research",None)
     if research and spend+25<=80:
         fields_schema={f:{"type":["string","integer","null"]} for f in FIELDS}
         query=f"Research {domain}: determine the company's legal_name, hq_city, ceo, founded_year, headcount_range, and funding_total."
         res=await call(research,query=query,provider="nimble",output_schema={"type":"object","properties":fields_schema},_cost=25)
         if res is not None: claims.extend(_claims(res))
     # Extract search pages within remaining budget, 1 unit per URL. Unique URLs only.
-    extract=getattr(router,"extract",None); urls=list(dict.fromkeys(p["url"] for p in evidence if p.get("url")))
+    urls=list(dict.fromkeys(p["url"] for p in evidence if p.get("url")))
     if extract and urls:
         remaining=max(0,80-spend)
         urls=urls[:remaining]
