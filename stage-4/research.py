@@ -393,6 +393,16 @@ async def build_dossier(domain,retrieved_at=None,budget_cap=None):
         if urls:
             res=await call(extract,urls=urls,provider="nimble",provider_options={"render":True},_cost=3*len(urls))
             if res is not None:evidence.extend(_pages(res,"nimble"))
+    # Re-extract only missing canonical originals, preserving a strict hop budget.
+    if extract:
+        pages_by={p.get("url"):p for p in evidence};pending=[]
+        for page in list(evidence):
+            meta=page_metadata(page,domain);canonical=meta.get("canonical")
+            if canonical and canonical!=page.get("url") and canonical not in pages_by:pending.append(canonical)
+        for url in list(dict.fromkeys(pending))[:max(0,80-spend)]:
+            extra=await call(extract,urls=[url],provider="nimble",_cost=1)
+            if extra is not None:
+                newly=_pages(extra,"nimble");evidence.extend(newly);pages_by.update({p.get("url"):p for p in newly})
     # Gather source pages for all distinct claims, even when the claims will later
     # fail the independent support parser.
     claim_urls=list(dict.fromkeys(rc.get("url") for c in claims for rc in c.get("citations",[]) if rc.get("url")))

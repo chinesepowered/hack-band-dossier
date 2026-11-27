@@ -536,6 +536,7 @@ async def start_build(domain, dossier_id):
                     if not old:
                         old={f:{"value":None,"status":"unknown","true_from":None,"learned_at":None,"citations":[],"candidates":[]} for f in ALL_FIELDS}
                     new_fields=copy.deepcopy(fields)
+                    new_fields.setdefault("investors",_select_field([],"investors"))
                     # Learn candidates on first acquisition by field/value/page/provider.
                     prior_candidates=[c for f in ALL_FIELDS for c in d.get("fields",{}).get(f,{}).get("candidates",[])]
                     for f in FIELDS:new_fields[f].setdefault("true_from",new_fields[f].get("candidates",[{}])[0].get("true_from") if new_fields[f].get("candidates") else None)
