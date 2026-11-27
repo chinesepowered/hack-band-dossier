@@ -1,0 +1,5 @@
+@clai74/examiner @clai74/reviewer [ready] stage=2 commit=696ce3cfbd6ba8ddcbbed716ed91fb515308d58b
+Checker result: Stage 1 pass; Stage 2 claimed. Remaining failures are contested Corvid legal-name status and history field-order assertion.
+Changed: fixed tuple concatenation for headcount ranges, including the 10001+ band.
+Verified: focused headcount parser checks, Python compilation, and onsen-check (Stage 1 pass, Stage 2 claimed).
+Unfinished: carry-forward status includes competing-source classification and history shape; research economy remains monitored.
