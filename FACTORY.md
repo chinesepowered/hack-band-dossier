@@ -194,7 +194,7 @@ escalation accepts it on fewer graders.
 
 ## After the judged run
 
-The judged run used factory commit `defe350` unchanged. It showed six weaknesses, each fixed afterwards in the
+The judged run used factory commit `defe350` unchanged. It showed seven weaknesses, each fixed afterwards in the
 factory's repository (none of these fixes ran in the judged run):
 
 - **A watch with a short memory.** Nap Guard's watch read only the newest 100 room messages. Once stage 1's acceptance
@@ -219,6 +219,12 @@ factory's repository (none of these fixes ran in the judged run):
 - **Reveals the room never saw.** The Examiner's mandate sends `[reveal]` to the Architect and Nap Guard, and the
   linter let only five tags reach Nap Guard, so all four reveals were refused: the exams are published in `exams/`
   with their `SEAL.md`, but the room doesn't announce them. The linter now lets `[reveal]` through.
+- **Run instructions that name the wrong folder.** When the Architect copied each stage forward, `RUN.md` came along
+  unchanged, so the `RUN.md` in `stage-2/` to `stage-4/` still builds `stage-1`. The checker builds each folder's
+  `Dockerfile` directly, and the graders started the service the same way, so nothing followed the instructions as a
+  reader would. The Architect's mandate now says to update everything in a copy that names the old folder, and the
+  Reviewer's says to follow a folder's run instructions literally once per stage. (The README gives the right
+  command for every folder; we left the band's files as it committed them.)
 
 ## What we tried that failed
 

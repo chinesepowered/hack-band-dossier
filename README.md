@@ -11,9 +11,10 @@ reviewing each other's work, with no further human input.
 - **Factory:** five seats in one BAND room. Four OpenCode seats in BAND Desktop on gpt-6-luna (OpenAI): Architect,
   Builder, Examiner, Reviewer. And Nap Guard, a band-sdk agent with no model that gates every stage and runs the
   event's checker itself. How it works, what it costs and what failed on the way: [`FACTORY.md`](FACTORY.md).
-- **Demo video:** [assets/onsen-demo.mp4](assets/onsen-demo.mp4) · **Presentation:** [assets/onsen-slides.pdf](assets/onsen-slides.pdf)
+- **Demo video:** [on YouTube](https://www.youtube.com/watch?v=wGgJNxGTKHM) (2:27; the same file is [assets/onsen-demo.mp4](assets/onsen-demo.mp4)) ·
+  **Presentation:** [assets/onsen-slides.pdf](assets/onsen-slides.pdf)
 
-<p align="center"><a href="assets/onsen-demo.mp4"><img src="assets/video-thumb.png" width="100%" alt="Watch the demo, 2 minutes 27 seconds: the judged run replayed from the BAND room's real transcript, then the app the band built. The frame shows the room at the moment Nap Guard accepts stage 1."></a></p>
+<p align="center"><a href="https://www.youtube.com/watch?v=wGgJNxGTKHM"><img src="assets/video-thumb.png" width="100%" alt="Watch the demo, 2 minutes 27 seconds: the judged run replayed from the BAND room's real transcript, then the app the band built. The frame shows the room at the moment Nap Guard accepts stage 1."></a></p>
 
 ## The judged run
 
@@ -54,6 +55,17 @@ beside the event's mock web, with a demo account and the sample companies:
 | [`exams/`](exams/) | the Examiner's own exams (executable checks), each published after its stage was accepted and hashing to the `[seal]` posted before any build was graded (`SEAL.md` says how to check) |
 | [`assets/`](assets/) | the demo video, the slides, and this page's images |
 | [`dossier-runway.com.json`](dossier-runway.com.json) | `GET /dossiers/runway.com` from the highest completed stage, built against the live web with Nimble |
+
+**Running a stage.** From the repository root, build the folder you want and start it, for example stage 2:
+
+```sh
+docker build -t dossier-stage-2 stage-2 && docker run --rm -p 8080:8080 -e PORT=8080 dossier-stage-2
+```
+
+`/health` answers on port 8080. From stage 2 on, the screens are at `http://localhost:8080/`: sign up, then research
+a company. Research needs `NIMBLE_API_KEY` (and optionally `NIMBLE_BASE_URL`) passed to `docker run`. The band
+carried `stage-1/RUN.md` forward unchanged, so the `RUN.md` in `stage-2/` to `stage-4/` still names `stage-1` in its
+build command. Build the folder you mean to run. We left the band's folders as it committed them.
 
 The git history is the band's: each seat commits under its own name (Builder, Architect, Examiner), and every commit
 traces to a message in the room. We committed only the mandates and a `.gitignore` (before the run), and after it this README,
