@@ -14,7 +14,7 @@ reviewing each other's work, with no further human input.
 - **Demo video:** [on YouTube](https://www.youtube.com/watch?v=wGgJNxGTKHM) (2:27; the same file is [assets/onsen-demo.mp4](assets/onsen-demo.mp4)) ·
   **Presentation:** [assets/onsen-slides.pdf](assets/onsen-slides.pdf)
 
-<p align="center"><a href="https://www.youtube.com/watch?v=wGgJNxGTKHM"><img src="assets/video-thumb.png" width="100%" alt="Watch the demo, 2 minutes 27 seconds: the judged run replayed from the BAND room's real transcript, then the app the band built. The frame shows the room at the moment Nap Guard accepts stage 1."></a></p>
+<p align="center"><a href="https://www.youtube.com/watch?v=wGgJNxGTKHM"><img src="assets/video-thumb.png" width="100%" alt="Watch the demo, 2 minutes 27 seconds: the judged room in BAND Desktop and replayed from its transcript, then the app the band built. The frame shows the room in BAND Desktop: the Examiner's failing exam on the first handoff and the Reviewer blocking it on a file and line, with the five seats in the participants list."></a></p>
 
 ## The judged run
 
