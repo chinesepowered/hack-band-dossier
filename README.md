@@ -11,10 +11,10 @@ reviewing each other's work, with no further human input.
 - **Factory:** five seats in one BAND room. Four OpenCode seats in BAND Desktop on gpt-6-luna (OpenAI): Architect,
   Builder, Examiner, Reviewer. And Nap Guard, a band-sdk agent with no model that gates every stage and runs the
   event's checker itself. How it works, what it costs and what failed on the way: [`FACTORY.md`](FACTORY.md).
-- **Demo video:** [on YouTube](https://www.youtube.com/watch?v=wGgJNxGTKHM) (2:27; the same file is [assets/onsen-demo.mp4](assets/onsen-demo.mp4)) ·
+- **Demo video:** [on YouTube](https://www.youtube.com/watch?v=Wd1LZ2AjMvk) (2:27; the same file is [assets/onsen-demo.mp4](assets/onsen-demo.mp4)) ·
   **Presentation:** [assets/onsen-slides.pdf](assets/onsen-slides.pdf)
 
-<p align="center"><a href="https://www.youtube.com/watch?v=wGgJNxGTKHM"><img src="assets/video-thumb.png" width="100%" alt="Watch the demo, 2 minutes 27 seconds: the judged room in BAND Desktop and replayed from its transcript, then the app the band built. The frame shows the room in BAND Desktop: the Examiner's failing exam on the first handoff and the Reviewer blocking it on a file and line, with the five seats in the participants list."></a></p>
+<p align="center"><a href="https://www.youtube.com/watch?v=Wd1LZ2AjMvk"><img src="assets/video-thumb.png" width="100%" alt="Watch the demo, 2 minutes 27 seconds: the judged room in BAND Desktop and replayed from its transcript, then the app the band built. The frame shows the room in BAND Desktop: the Examiner's failing exam on the first handoff and the Reviewer blocking it on a file and line, with the five seats in the participants list."></a></p>
 
 ## The judged run
 
