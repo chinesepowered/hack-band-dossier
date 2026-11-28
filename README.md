@@ -49,7 +49,7 @@ beside the event's mock web, with a demo account and the sample companies:
 |---|---|
 | [`FACTORY.md`](FACTORY.md) | the factory: seats, how a stage runs, how bad work is caught, setup, costs, what failed |
 | [`mandates/`](mandates/) | one mandate per seat, each naming its harness, model and effort |
-| [`room.json`](room.json) | the judged run's room, downloaded unchanged from Band (full session) |
+| [`room.json`](room.json) | the judged run's room, Band's full-session download, unchanged except for 40 test-session tokens replaced with `[REDACTED]` (see below) |
 | `stage-1/` … | one complete, buildable service per stage the band reached, each with its own `Dockerfile` and `RUN.md` |
 | [`exams/`](exams/) | the Examiner's own exams (executable checks), each published after its stage was accepted and hashing to the `[seal]` posted before any build was graded (`SEAL.md` says how to check) |
 | [`assets/`](assets/) | the demo video, the slides, and this page's images |
@@ -58,6 +58,13 @@ beside the event's mock web, with a demo account and the sample companies:
 The git history is the band's: each seat commits under its own name (Builder, Architect, Examiner), and every commit
 traces to a message in the room. We committed only the mandates and a `.gitignore` (before the run), and after it this README,
 `FACTORY.md`, `room.json`, the live dossier and `assets/`.
+
+**About `room.json`.** It is Band's full-session download of the judged room, with one change that the
+participant guide prescribes. `harness check` flagged `Authorization: Bearer …` values in the seats' tool calls, so
+those 40 values (165 occurrences, in 118 of the room's 5,582 messages) are replaced with `[REDACTED]`. Each was a
+session token that the band's own service, running locally under test, issued to a throwaway test account. None was a
+credential for any real service, and the containers that issued them no longer exist. Nothing else in the file was
+changed.
 
 The factory's source (Nap Guard, the room linter, the seats' launchers and tools, the run script) is at
 [chinesepowered/hack-darkband](https://github.com/chinesepowered/hack-darkband); the judged run used commit
